@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from northstar_webchat.rag.store import FAQEntry, VectorStore
+import pytest
+
+from northstar_webchat.rag.store import FAQEntry, FAQ_PATH, VectorStore, load_faq_from_jsonl
 
 
 def test_keyword_fallback_requires_relevant_query_coverage() -> None:
@@ -23,3 +25,24 @@ def test_keyword_fallback_requires_relevant_query_coverage() -> None:
 
     assert results and results[0][0] is finance
     assert store.search("is the service free?") == []
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_question"),
+    [
+        ("How do I make a complaint?", "How do I make a complaint?"),
+        ("do you do finance?", "What finance options are available?"),
+    ],
+)
+def test_keyword_fallback_prefers_relevant_faq_questions(
+    query: str, expected_question: str
+) -> None:
+    store = VectorStore()
+    store._use_fallback = True
+    for entry in load_faq_from_jsonl(FAQ_PATH):
+        store.add(entry)
+
+    results = store.search(query, top_k=1)
+
+    assert results
+    assert results[0][0].question == expected_question

@@ -1398,3 +1398,67 @@ FAQ answers without restoring the failure mode.
 
 **Revisit if:** FAQ answers need personalization or broader phrasing support; any alternative must
 keep factual claims authored by reviewed data or verified dealership results, not by the model.
+
+---
+
+## D-038: Bundle FAQ data in the Python distribution
+
+**Date:** 2026-12-02. **Status:** accepted. The user chose option A.
+
+**Context:** the Docker image installs a wheel, but a diagnostic wheel omitted both FAQ data files.
+The loader then had no entries to retrieve and the chat returned its greeting fallback.
+
+**Options:**
+
+- **A. Declare FAQ JSONL and vector files as package data.** Small change that fixes wheels and
+  Docker images while retaining the current file-based loader.
+- **B. Refactor to `importlib.resources`.** More portable for resource-based loading, but broader;
+  the vector cache would also need a writable location.
+- **C. Copy the files separately in the Dockerfile.** A narrow container fix, but other installed
+  wheels would remain incomplete.
+
+**Choice:** A.
+
+**Why:** the source files already live inside the package, and setuptools can include them directly.
+This keeps the loader and container setup simple while fixing all wheel installs.
+
+**Consequences:**
+
+- Wheels include `data/*.jsonl` and `data/*.pkl`; a packaging test checks both assets.
+- Rebuild the Docker image to pick up the corrected package contents.
+
+**Revisit if:** FAQ storage moves outside the Python package or must be loaded from a non-filesystem
+resource.
+
+---
+
+## D-039: Rank keyword matches by FAQ question and keywords
+
+**Date:** 2026-12-02. **Status:** accepted. The user chose option A.
+
+**Context:** after D-038 restored FAQ data in the Docker image, real-corpus tests showed that
+incidental words in an answer could outrank the FAQ question that actually matched the customer.
+
+**Options:**
+
+- **A. Prioritize question and keyword matches.** Keep keyword fallback, weighting FAQ questions
+  above keywords and answer text; add real-corpus regression cases.
+- **B. Require semantic embeddings.** Improve paraphrase handling, but install a larger optional
+  dependency and download its model in deployment.
+- **C. Require near-exact questions.** Avoid broad matches, but send more customer questions to the
+  generic fallback.
+
+**Choice:** A.
+
+**Why:** it fixes the observed ranking errors without a new runtime dependency or larger image,
+while retaining keyword-only operation.
+
+**Consequences:**
+
+- Query coverage in an FAQ question ranks highest. Keywords can support a match; incidental
+  overlap in answer text has little weight.
+- Paraphrases and questions not covered by the curated data can still miss or retrieve an
+  imperfect match.
+
+**Revisit if:** real customer queries show that keyword ranking cannot meet relevance needs; any
+embedding-based option must still work safely when its model is unavailable.

@@ -35,7 +35,7 @@ rag = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-northstar_webchat = ["static/*.js"]
+northstar_webchat = ["static/*.js", "data/*.jsonl", "data/*.pkl"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

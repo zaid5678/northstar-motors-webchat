@@ -38,12 +38,21 @@ def _simple_tokenize(text: str) -> set[str]:
 
 
 def _keyword_similarity(query: str, entry: "FAQEntry") -> float:
-    """Measure how much of the query's meaningful wording the FAQ entry covers."""
+    """Prefer FAQ questions, while allowing exact keyword matches to guide retrieval."""
     query_tokens = _simple_tokenize(query) - QUERY_STOP_WORDS
-    entry_tokens = _simple_tokenize(entry.text_for_embedding())
-    if not query_tokens or not entry_tokens:
+    if not query_tokens:
         return 0.0
-    return len(query_tokens & entry_tokens) / len(query_tokens)
+
+    def coverage(text: str) -> float:
+        tokens = _simple_tokenize(text) - QUERY_STOP_WORDS
+        if not tokens:
+            return 0.0
+        return len(query_tokens & tokens) / len(query_tokens)
+
+    question_score = coverage(entry.question)
+    keyword_score = coverage(" ".join(entry.keywords))
+    answer_score = coverage(entry.answer)
+    return max(question_score, keyword_score * 0.7 + answer_score * 0.1)
 
 
 class FAQEntry:
