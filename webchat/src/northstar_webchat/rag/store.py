@@ -20,6 +20,16 @@ VECTOR_PATH = Path(__file__).resolve().parent.parent / "data" / "faq_vectors.pkl
 EMBED_MODEL = os.getenv("RAG_EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 TOP_K = 3
 SIMILARITY_THRESHOLD = 0.35
+KEYWORD_MATCH_THRESHOLD = 0.6
+QUERY_STOP_WORDS = frozenset(
+    {
+        "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "could", "do",
+        "does", "for", "from", "has", "have", "how", "i", "in", "is", "it", "many", "me",
+        "much", "my", "of", "on", "or", "our", "please", "the", "there", "they", "this",
+        "to", "us", "was", "we", "what", "when", "where", "which", "who", "why", "will",
+        "with", "would", "you", "your",
+    }
+)
 
 
 def _simple_tokenize(text: str) -> set[str]:
@@ -28,13 +38,12 @@ def _simple_tokenize(text: str) -> set[str]:
 
 
 def _keyword_similarity(query: str, entry: "FAQEntry") -> float:
-    """Compute simple keyword overlap similarity as fallback."""
-    query_tokens = _simple_tokenize(query)
+    """Measure how much of the query's meaningful wording the FAQ entry covers."""
+    query_tokens = _simple_tokenize(query) - QUERY_STOP_WORDS
     entry_tokens = _simple_tokenize(entry.text_for_embedding())
     if not query_tokens or not entry_tokens:
         return 0.0
-    intersection = query_tokens & entry_tokens
-    return len(intersection) / len(query_tokens | entry_tokens)
+    return len(query_tokens & entry_tokens) / len(query_tokens)
 
 
 class FAQEntry:
@@ -124,7 +133,7 @@ class VectorStore:
             scored = []
             for entry in self.entries:
                 score = _keyword_similarity(query, entry)
-                if score > 0:
+                if score >= KEYWORD_MATCH_THRESHOLD:
                     scored.append((entry, score))
             scored.sort(key=lambda x: x[1], reverse=True)
             return scored[:top_k]

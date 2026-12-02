@@ -1362,3 +1362,39 @@ only the server can replace it.
 and 4 of 4 in the widget were caught.
 
 **Revisit if:** a retention policy is set, or customers ask to see past chats.
+
+---
+
+## D-037: FAQ replies use reviewed text, not model generation
+
+**Date:** 2026-12-02. **Status:** accepted. The user chose option B.
+
+**Context:** RAG sent general questions to the model with retrieved FAQ context. A CI regression
+showed that the model could still return unsupported claims, contrary to D-027's deny-by-default
+protection.
+
+**Options:**
+
+- **A. Restore D-027 strictly.** Use the code-written fallback for every no-tool turn, which is
+  safest but leaves the FAQ data unused for customer answers.
+- **B. Return an exact curated FAQ answer.** Use retrieval to select a reviewed entry, and have code
+  return its stored answer without asking the model to write or paraphrase it.
+- **C. Keep generative RAG.** Let the model answer from FAQ context and add grounding checks, which
+  preserves flexible wording but cannot reliably establish that every claim is supported.
+
+**Choice:** B.
+
+**Why:** FAQ entries can provide reviewed source text, while the model must not author factual
+claims without dealership tool results. Returning the selected entry verbatim preserves useful
+FAQ answers without restoring the failure mode.
+
+**Consequences:**
+
+- A matched FAQ answer is returned exactly as stored and is marked as a template reply.
+- Keyword fallback requires at least 60% of the query's meaningful words to match; unmatched
+  queries keep D-027's code-written fallback and actions.
+- Replies cannot adapt or paraphrase FAQ content. The curated entries do not replace live lookups
+  for dealership-specific hours, availability, or other changing facts.
+
+**Revisit if:** FAQ answers need personalization or broader phrasing support; any alternative must
+keep factual claims authored by reviewed data or verified dealership results, not by the model.

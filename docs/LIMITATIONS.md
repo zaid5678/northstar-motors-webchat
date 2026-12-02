@@ -117,8 +117,12 @@ and ARM chips, across Python 3.11 to 3.13 and Node 20 to 24. It covers every aut
 - Only cancel and change are offered as buttons (D-030). A misread message can still open the form
   for another workflow, though no workflow can write without a confirmation.
 
-- Replies with no tool results are fixed text written by code (D-027), so greetings and small talk
-  feel repetitive, and the model cannot answer general questions such as "do you do finance?".
+- Greetings, small talk, and questions without a relevant FAQ match use fixed code-written text
+  (D-027), so those replies can feel repetitive. Matched FAQ replies use the exact curated answer
+  (D-037); they cannot adapt to a specific dealership or provide live hours or availability.
+- FAQ retrieval is heuristic: keyword fallback can miss paraphrases, and a semantically similar
+  entry may not answer every detail of a question. FAQ text is not a substitute for live platform
+  lookups.
 - The restricted-topic list (D-027) is a short list of words, so a claim in other words can pass on a
   turn that does have tool results.
 - The validator checks values, not relationships. A real price attached to the wrong car passes.

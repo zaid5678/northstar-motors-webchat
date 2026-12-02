@@ -39,7 +39,7 @@ from ..writes.service import Proposal, WriteService
 from .compose import Composed, TextSource, compose
 from .grounding import Facts, facts_from, pounds
 from .notices import NoticeBook, notices_for
-from ..llm.rag_answer import answer_with_rag
+from ..llm.rag_answer import answer_from_faq
 
 PLATFORM_DOWN = "We can't reach the dealership system right now. Please try again shortly."
 FINANCE_WITHHELD = "We can't show finance offers right now. Please try again shortly."
@@ -729,9 +729,9 @@ class TurnEngine:
         )
 
     async def _answer_faq(self, session_id: str, text: str) -> TurnReply:
-        """Answer general questions using RAG over FAQ data."""
-        answer = await answer_with_rag(self.llm, text)
+        """Return a reviewed FAQ answer verbatim, without model-written factual claims."""
+        answer = answer_from_faq(text)
         if answer:
-            return await self._finish(session_id, answer, TextSource.MODEL)
+            return await self._finish(session_id, answer, TextSource.TEMPLATE)
         return await self._menu(session_id, GREETING)
 

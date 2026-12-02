@@ -9,7 +9,9 @@ import json
 import pytest
 
 from northstar_webchat.dealership import DealershipClient
+from northstar_webchat.llm import rag_answer
 from northstar_webchat.llm.scripted import ScriptedLLM
+from northstar_webchat.rag.store import FAQEntry
 from northstar_webchat.turns.compose import TextSource
 from northstar_webchat.turns.engine import GREETING, NO_CAR, TurnEngine
 from northstar_webchat.turns.grounding import Facts, check_reply
@@ -46,15 +48,33 @@ def engine(llm: ScriptedLLM, client: DealershipClient, service: WriteService) ->
 
 class TestNoToolResults:
     @pytest.mark.parametrize(("text", "lie"), LIES)
-    async def test_a_lie_cannot_reach_the_customer(
+    async def test_a_model_claim_cannot_reach_the_customer(
         self, client: DealershipClient, service: WriteService, text: str, lie: str  # noqa: F811
     ) -> None:
         llm = ScriptedLLM([OTHER, lie])
         reply = await engine(llm, client, service).message("s1", text)
-        assert reply.text == GREETING
+        assert reply.text != lie
         assert reply.source is TextSource.TEMPLATE
-        assert reply.actions
         assert len(llm.calls) == 1  # Interpretation only. The model never writes this reply.
+
+    async def test_a_matched_faq_uses_its_exact_answer_without_a_model_reply(
+        self, client: DealershipClient, service: WriteService, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        entry = FAQEntry(
+            question="What finance options are available?",
+            answer="The sales team can explain the published finance options.",
+            keywords=["finance", "PCP", "PCH"],
+        )
+        monkeypatch.setattr(
+            rag_answer, "retrieve_faq", lambda query, top_k=3: [(entry, 0.9)]
+        )
+        llm = ScriptedLLM([OTHER, "We offer finance with no credit check."])
+
+        reply = await engine(llm, client, service).message("s1", "do you do finance?")
+
+        assert reply.text == entry.answer
+        assert reply.source is TextSource.TEMPLATE
+        assert len(llm.calls) == 1
 
     async def test_a_car_question_with_no_car_in_hand_is_explained_by_code(
         self, client: DealershipClient, service: WriteService  # noqa: F811
