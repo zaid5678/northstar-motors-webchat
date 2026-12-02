@@ -38,7 +38,7 @@ function Message({ message, onPress }: { message: ChatMessage; onPress?: (action
   return (
     <>
       {/* Text only, never HTML: model output must not be able to run in the page. */}
-      <div className={`bubble ${message.role}`}>{message.text}</div>
+      <div className={`bubble ${message.role}`} data-offer={message.offer ? "" : undefined}>{message.text}</div>
       {message.notices?.map((notice) => <div className="notice" key={notice}>{notice}</div>)}
       {message.vehicles?.map((card) => (
         <a className="card" href={onThisHost(card.url, window.location.hostname)} key={card.id}>
@@ -49,6 +49,16 @@ function Message({ message, onPress }: { message: ChatMessage; onPress?: (action
           </span>
         </a>
       ))}
+      {message.offer && (
+        <div className="offer" role="group" aria-label={`Optional extra: ${message.offer.name}`}>
+          <div className="offer-head">
+            <strong>{message.offer.name}</strong>
+            <span className="offer-tag">Optional</span>
+          </div>
+          <span>{message.offer.description}</span>
+          <span className="offer-price">{message.offer.price}</span>
+        </div>
+      )}
       {onPress && message.actions && message.actions.length > 0 && (
         <Actions actions={message.actions} onPress={onPress} />
       )}
@@ -173,8 +183,27 @@ export function Chat({ api }: { api: Api }) {
     if (open && boot === "ready" && !form) boxRef.current?.focus();
   }, [open, boot, view]);
 
+  // A new offer arrives with the booking form below it, so the log shows the offer first rather than
+  // the bottom of the form. Once the customer works on the form, the log follows it again (D-044).
+  const scrolled = useRef<{ count: number; view: View | null }>({ count: 0, view: null });
   useEffect(() => {
-    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+    const log = logRef.current;
+    if (!log) return;
+    const before = scrolled.current;
+    scrolled.current = { count: messages.length, view };
+    if (messages[messages.length - 1]?.offer) {
+      if (before.count !== messages.length) {
+        const marks = log.querySelectorAll<HTMLElement>("[data-offer]");
+        const mark = marks[marks.length - 1];
+        if (mark) {
+          log.scrollTop += mark.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+          return;
+        }
+      } else if (before.view === view) {
+        return;
+      }
+    }
+    log.scrollTop = log.scrollHeight;
   }, [messages, stage, open, view]);
 
   const submit = async () => {

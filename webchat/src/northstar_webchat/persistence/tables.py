@@ -115,3 +115,13 @@ sales_stats = Table(
     Column("detail", String(16), nullable=True),  # FAQ hit/miss, or callback department
     Index("ix_sales_stats_at", "at"),
 )
+
+# D-044: each conversation's upsell state (offers shown, accepted, declined; services already done;
+# a safety concern). Offer and service codes only, plus the make and model the customer named.
+upsell_state = Table(
+    "upsell_state",
+    metadata,
+    Column("session_id", String(64), primary_key=True),
+    Column("data", Text, nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+)

@@ -91,9 +91,9 @@ def recommend(ctx: UpsellContext, catalogue: Catalogue, prices: PlatformPrices) 
     return Recommendation(offer, ctx.base, price, score, _render(offer, ctx, prices, price))
 
 
-def render_more(rec: Recommendation) -> str:
+def render_more(offer: Offer, price_pence: int | None) -> str:
     return (
-        f"{rec.offer.more_info} {_price_sentence(rec.offer.name, rec.price_pence)} It's entirely optional. "
+        f"{offer.more_info} {_price_sentence(offer.name, price_pence)} It's entirely optional. "
         "Would you like me to add it to your booking request?"
     )
 

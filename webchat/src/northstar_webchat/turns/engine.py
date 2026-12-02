@@ -33,7 +33,13 @@ from ..llm.types import (
     InterpretationSource,
     LLMClient,
 )
-from ..workflows.types import DEFINITIONS, Source, WorkflowKind
+from ..persistence.upsell import UpsellTable
+from ..upsell import replies as offers
+from ..upsell.catalogue import Catalogue, default_catalogue
+from ..upsell.engine import PHRASES, PlatformPrices, UpsellContext, price_breakdown, recommend, render_more
+from ..upsell.signals import safety_concern
+from ..upsell.state import UpsellState
+from ..workflows.types import DEFINITIONS, EDITABLE_PHASES, Source, WorkflowKind
 from ..writes.present import View
 from ..writes.service import Proposal, WriteService
 from .compose import Composed, TextSource, compose
@@ -82,6 +88,15 @@ class VehicleCard(BaseModel):
     image: str | None
 
 
+class OfferCard(BaseModel):
+    """An optional extra, chosen, priced, and worded by code (D-044)."""
+
+    id: str
+    name: str
+    description: str
+    price: str
+
+
 class TurnReply(BaseModel):
     text: str
     source: TextSource
@@ -90,6 +105,7 @@ class TurnReply(BaseModel):
     view: View | None = None
     degraded: bool = False
     vehicles: list[VehicleCard] = []
+    offer: OfferCard | None = None
 
 
 LOOKUPS = (
@@ -232,6 +248,8 @@ class TurnEngine:
         *,
         site_url: str,
         asset_base: str = "",
+        upsell: UpsellTable | None = None,
+        catalogue: Callable[[], Catalogue] = default_catalogue,
     ) -> None:
         self.llm = llm
         self._client = client
@@ -240,6 +258,8 @@ class TurnEngine:
         self._assets = asset_base.rstrip("/")
         self._notices = NoticeBook(client)
         self._queues: dict[str, _Queue] = {}
+        self._upsell = upsell
+        self._catalogue = catalogue
 
     @property
     def sessions_waiting(self) -> int:
@@ -404,7 +424,10 @@ class TurnEngine:
         self, session_id: str, action_id: str, *, progress: Progress | None = None
     ) -> TurnReply:
         """A button press. No model is involved, so these all work in degraded mode."""
-        label = next((item.label for item in MENU if item.id == action_id), action_id)
+        label = next((item.label for item in MENU if item.id == action_id), None)
+        if label is None:
+            verb = action_id.split(":")[1] if action_id.startswith("upsell:") and action_id.count(":") == 2 else ""
+            label = offers.LABELS.get(verb, action_id)
         return await self._recorded(
             session_id,
             label,
@@ -481,6 +504,11 @@ class TurnEngine:
         if shown:
             # Positions and titles only. The model never sees an ID, so it cannot name another car.
             context["shown_cars"] = [f"{place}: {item['title']}" for place, item in enumerate(shown, 1)]
+        state = self._upsell_state(session_id) if self._upsell is not None else None
+        if state is not None and state.open_offer is not None:
+            open_offer = self._catalogue().get(state.open_offer)
+            if open_offer is not None:
+                context["open_offer"] = {"name": open_offer.name, "with": state.open_base}
         result = await interpret(self.llm, text, context=context, handles=handles, shown=len(shown))
         noted = READING.get()
         if noted is not None:
@@ -491,7 +519,190 @@ class TurnEngine:
             return await self._menu(session_id, DEGRADED, degraded=True)
         if result.source is InterpretationSource.FALLBACK:
             return await self._menu(session_id, NOT_UNDERSTOOD)
+        if state is not None:
+            return await self._advised(session_id, text, result.interpretation, page_vehicle, state)
         return await self._route(session_id, text, result.interpretation, page_vehicle)
+
+    # Upselling (D-044). The model's reading is a signal; code decides, prices, and words.
+
+    def _upsell_state(self, session_id: str) -> UpsellState:
+        assert self._upsell is not None
+        data = self._upsell.load(session_id)
+        return UpsellState.model_validate(data) if data else UpsellState()
+
+    def _save_upsell(self, session_id: str, state: UpsellState) -> None:
+        assert self._upsell is not None
+        self._upsell.save(session_id, state.model_dump(), datetime.now(timezone.utc))
+
+    async def _prices(self) -> PlatformPrices | None:
+        found = await self._client.list_service_types()
+        if not isinstance(found, o.ServiceTypesListed):
+            return None
+        return {item.id: (item.name, item.price_from_pence) for item in found.service_types}
+
+    async def _advised(
+        self,
+        session_id: str,
+        text: str,
+        reading: Interpretation,
+        page_vehicle: str | None,
+        state: UpsellState,
+    ) -> TurnReply:
+        known = set(PHRASES) | {item.id for item in self._catalogue().offers}
+        if reading.own_vehicle and _named(reading.own_vehicle, text):
+            state.vehicle = " ".join(reading.own_vehicle.split())
+        state.already_done += [
+            code for code in reading.already_done if code in known and code not in state.already_done
+        ]
+        unsafe = reading.safety_concern or safety_concern(text)
+        state.safety = state.safety or unsafe
+        self._save_upsell(session_id, state)
+        if state.open_offer is not None and reading.offer_reply is not None:
+            return await self._offer_reply(session_id, reading.offer_reply, state, typed=text)
+        if reading.price_for:
+            priced = await self._price_list(session_id, reading.price_for)
+            if priced is not None:
+                return priced
+        if unsafe:
+            advice = offers.SAFETY_BRAKES if "brake" in text.lower() else offers.SAFETY
+            if reading.intent is Intent.WORKSHOP_CREATE:
+                reply = await self._route(session_id, text, reading, page_vehicle)
+                return reply.model_copy(update={"text": advice, "source": TextSource.TEMPLATE})
+            button = next(item for item in WORKFLOW_BUTTONS if item.id == WorkflowKind.WORKSHOP_CREATE.value)
+            return await self._finish(session_id, advice, TextSource.TEMPLATE, actions=[button])
+        reply = await self._route(session_id, text, reading, page_vehicle)
+        return await self._maybe_offer(session_id, reply, state)
+
+    async def _maybe_offer(self, session_id: str, reply: TurnReply, state: UpsellState) -> TurnReply:
+        active = self._service.store.load(session_id).active
+        if active is None or active.kind is not WorkflowKind.WORKSHOP_CREATE:
+            return reply
+        if active.phase not in EDITABLE_PHASES or "service_type_id" not in active.slots:
+            return reply
+        prices = await self._prices()
+        if prices is None:
+            return reply
+        context = UpsellContext(
+            base=str(active.slots["service_type_id"].value),
+            vehicle=state.vehicle,
+            offered=frozenset(state.offered),
+            accepted=frozenset(state.accepted),
+            declined=frozenset(state.declined),
+            already_done=frozenset(state.already_done),
+            open_offer=state.open_offer,
+            safety_concern=state.safety,
+        )
+        chosen = recommend(context, self._catalogue(), prices)
+        if chosen is None:
+            return reply
+        state.offered.append(chosen.offer.id)
+        state.open_offer = chosen.offer.id
+        state.open_base = chosen.base
+        state.open_price = chosen.price_pence
+        self._save_upsell(session_id, state)
+        return reply.model_copy(
+            update={
+                "text": chosen.text,
+                "source": TextSource.TEMPLATE,
+                "offer": self._offer_card(state),
+                "actions": _offer_actions(chosen.offer.id),
+            }
+        )
+
+    def _offer_card(self, state: UpsellState) -> OfferCard | None:
+        offer = self._catalogue().get(state.open_offer or "")
+        if offer is None:
+            return None
+        return OfferCard(
+            id=offer.id,
+            name=offer.name,
+            description=offer.description,
+            price=offers.price_label(state.open_price),
+        )
+
+    async def _offer_reply(
+        self, session_id: str, verb: str, state: UpsellState, *, typed: str | None = None
+    ) -> TurnReply:
+        """`typed` is the customer's text when the model read their reply, None for a button."""
+        offer = self._catalogue().get(state.open_offer or "")
+        base = state.open_base
+        if offer is None or base is None:
+            state.open_offer = None
+            self._save_upsell(session_id, state)
+            return await self._finish(session_id, offers.GONE, TextSource.TEMPLATE)
+        prices = await self._prices()
+        if prices is None:
+            return await self._menu(session_id, PLATFORM_DOWN)
+        base_name, base_price = prices.get(base, (base, None))
+        active = self._service.store.load(session_id).active
+        open_booking = (
+            active is not None
+            and active.kind is WorkflowKind.WORKSHOP_CREATE
+            and active.phase in EDITABLE_PHASES
+        )
+        if verb == "more":
+            return await self._finish(
+                session_id,
+                render_more(offer, state.open_price),
+                TextSource.TEMPLATE,
+                actions=[a for a in _offer_actions(offer.id) if not a.id.startswith("upsell:more:")],
+            )
+        if verb == "price":
+            text = offers.priced(offer, state.open_price, base_name, base_price)
+            reply = await self._finish(
+                session_id, text, TextSource.TEMPLATE, actions=_offer_actions(offer.id)
+            )
+            return reply.model_copy(update={"offer": self._offer_card(state)})
+        state.open_offer = None
+        if verb == "decline":
+            state.declined.append(offer.id)
+            self._save_upsell(session_id, state)
+            has_time = active is not None and "slot_id" in active.slots
+            return await self._finish(
+                session_id, offers.declined(base_name, has_time), TextSource.TEMPLATE
+            )
+        if not open_booking:
+            self._save_upsell(session_id, state)
+            return await self._finish(session_id, offers.CLOSED, TextSource.TEMPLATE)
+        assert active is not None
+        current = active.slots.get("notes")
+        value = offers.with_note(
+            str(current.value) if current else None, offers.note_line(offer, state.open_price)
+        )
+        if typed is None:
+            await self._service.fill(session_id, "notes", value)
+        else:
+            # Typed consent is the model's reading, so it goes through the model's channel and comes
+            # back in the form for the customer to check before anything is sent.
+            await self._service.propose(session_id, [Proposal(name="notes", value=value)], typed)
+        state.accepted.append(offer.id)
+        self._save_upsell(session_id, state)
+        return await self._finish(
+            session_id,
+            offers.accepted(offer, base_name, "slot_id" in active.slots),
+            TextSource.TEMPLATE,
+        )
+
+    async def _price_list(self, session_id: str, codes: Sequence[str]) -> TurnReply | None:
+        prices = await self._prices()
+        if prices is None:
+            return None
+        catalogue = self._catalogue()
+        items: list[tuple[str, int | None]] = []
+        for code in dict.fromkeys(codes):
+            if code in prices:
+                items.append(prices[code])
+                continue
+            extra = catalogue.get(code)
+            if extra is None or not extra.enabled:
+                continue
+            if extra.platform_service is None:
+                items.append((extra.name, extra.price_pence))
+            elif extra.platform_service in prices:
+                items.append((extra.name, prices[extra.platform_service][1]))
+        if not items:
+            return None
+        return await self._finish(session_id, price_breakdown(items), TextSource.TEMPLATE)
 
     async def _route(
         self, session_id: str, text: str, reading: Interpretation, page_vehicle: str | None
@@ -715,6 +926,8 @@ class TurnEngine:
         return reply.model_copy(update={"text": f"{reply.text}\n\n{workshops}"})
 
     async def _action(self, session_id: str, action_id: str) -> TurnReply:
+        if action_id.startswith("upsell:"):
+            return await self._offer_button(session_id, action_id)
         if action_id in BUTTON_WORKFLOWS:
             view = await self._service.start(session_id, BUTTON_WORKFLOWS[action_id])
             return await self._in_workflow(session_id, view)
@@ -735,10 +948,20 @@ class TurnEngine:
         if action_id == "opening_hours":
             return await self._hours(session_id, None)
         if action_id == "new_car_offers":
-            return await self._offer_button(session_id)
+            return await self._finance_button(session_id)
         return await self._menu(session_id, GREETING)
 
-    async def _offer_button(self, session_id: str) -> TurnReply:
+    async def _offer_button(self, session_id: str, action_id: str) -> TurnReply:
+        """Checked against this conversation's open offer, so a stale or forged id does nothing."""
+        parts = action_id.split(":")
+        if self._upsell is None or len(parts) != 3 or parts[1] not in offers.LABELS:
+            return await self._finish(session_id, offers.GONE, TextSource.TEMPLATE)
+        state = self._upsell_state(session_id)
+        if state.open_offer is None or state.open_offer != parts[2]:
+            return await self._finish(session_id, offers.GONE, TextSource.TEMPLATE)
+        return await self._offer_reply(session_id, parts[1], state)
+
+    async def _finance_button(self, session_id: str) -> TurnReply:
         found = await self._client.list_offers()
         if not isinstance(found, o.OffersListed):
             return await self._menu(session_id, PLATFORM_DOWN)
@@ -767,3 +990,13 @@ class TurnEngine:
             )
         return await self._menu(session_id, GREETING)
 
+
+
+def _offer_actions(offer_id: str) -> list[Action]:
+    return [Action(id=f"upsell:{verb}:{offer_id}", label=label) for verb, label in offers.LABELS.items()]
+
+
+def _named(vehicle: str, text: str) -> bool:
+    """The customer's own car is repeated only if they wrote it, so the model cannot invent one."""
+    words = " ".join(vehicle.casefold().split())
+    return bool(words) and words in " ".join(text.casefold().split())

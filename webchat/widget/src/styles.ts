@@ -40,6 +40,10 @@ export const styles = `
 .card { display: flex; gap: 10px; padding: 8px; border: 1px solid #d5dbde; border-radius: 10px; color: inherit; text-decoration: none; font-size: 14px; }
 .card img { width: 76px; height: 56px; object-fit: cover; border-radius: 6px; }
 .card strong { display: block; }
+.offer { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid #b9c7ce; border-left: 4px solid #1f6feb; border-radius: 10px; font-size: 14px; background: #f7fafc; }
+.offer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.offer-tag { font-size: 12px; color: #47555c; border: 1px solid #9aa5ab; border-radius: 10px; padding: 1px 8px; }
+.offer-price { font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .action { border: 1px solid #172329; border-radius: 16px; background: #fff; color: #172329; padding: 6px 12px; font-size: 14px; cursor: pointer; }
 .status { min-height: 20px; padding: 0 14px; font-size: 13px; color: #47555c; }

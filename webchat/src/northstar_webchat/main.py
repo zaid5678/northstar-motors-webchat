@@ -17,6 +17,7 @@ from .dealership import DealershipClient
 from .llm.adapter import LLMSettings, build_llm, choose_settings
 from .persistence.stats import StatsTable
 from .persistence.store import Store
+from .persistence.upsell import UpsellTable
 from .turns.engine import TurnEngine
 from .writes.api import create_app
 from .writes.service import WriteService
@@ -89,6 +90,7 @@ def create_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
         site_url=values.get("NORTHSTAR_SITE_URL", "http://localhost:4173"),
         # The browser loads images, so this must be an address the customer can reach.
         asset_base=values.get("NORTHSTAR_PUBLIC_PLATFORM_URL", "http://localhost:4010"),
+        upsell=UpsellTable(store.engine),
     )
     origin = values.get("WEBCHAT_ALLOWED_ORIGIN", "http://localhost:4173")
     inspector = values.get("WEBCHAT_DEV_INSPECTOR") == "1"

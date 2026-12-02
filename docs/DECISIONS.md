@@ -1624,3 +1624,51 @@ figure the chat actually influences; claiming sales revenue would overstate it.
 
 **Revisit if:** the real report has enough history to drive a dashboard, at which point the demo data
 should be replaced by an API over `sales_stats`; or the manager needs it inside the webchat server.
+
+## D-044: Service-advisor upselling, chosen and worded by code
+
+**Context:** the manager wants the chat to act like a service advisor: when a customer books
+workshop work, suggest one relevant, optional extra (MOT → interim service, tyres → wheel
+alignment). It must respect a "no", work done recently, and safety concerns, and must not breach
+the rule that the model never supplies prices or decides anything. The user's example exchange was
+the quality baseline. Ours uses the platform's real prices (MOT from £54.99, interim from £189),
+gives an itemised total with no invented discount, and is honest that the extra is a note, not a
+second booking.
+
+**Options and choices (each decided by the user):**
+
+- **"Add to my booking":** **A. a code-written line in the booking's `notes`** (chosen); B. a
+  second booking; C. a separate message to the service team. A platform booking holds one service
+  type, and `notes` is its only free text, so A works without touching the platform. It is
+  interest for the workshop to confirm, never a sale.
+- **Prices:** **A. platform first, then the manager's indicative price** (chosen); B. manager's
+  prices only. Live prices can't drift from the platform.
+- **Manager settings:** **A. real, in the webchat behind the report key** (chosen, phase 4); B. a
+  file edited by a developer.
+- **Analytics:** both a demo section in the dashboard and real counts on `/report` (phase 5).
+
+**How it works:**
+
+- The model only reads signals in its existing call: `offer_reply`, `already_done`, `price_for`,
+  `safety_concern`, and `own_vehicle`. There are no extra model calls.
+- `upsell/engine.py` picks at most one offer per conversation, scoring relevance × priority, with a
+  minimum threshold. It never offers after a decline, for work already requested, covered or
+  recently done, or after a safety concern. Faults, recalls, and non-workshop questions get nothing.
+- Every sentence is code-written. The manager's wording template may use only `{offer}`,
+  `{description}`, and `{service}`, and is rejected if it contains pressure words ("must",
+  "urgent", "don't miss"...). Code always adds "It's optional." and the price.
+- A code safety screen (grinding, warning light, smoke...) backs up the model's flag. A safety
+  concern gets code-written advice to avoid driving and an offer to book an inspection, never a
+  sale.
+- `own_vehicle` is repeated only if those words appear in the customer's message.
+- A button press adds the note on the customer's channel. A typed "yes please" is the model's
+  reading, so the note goes through the model's channel and comes back in the form for the
+  customer to check. Either way, nothing reaches the platform until the customer confirms the
+  booking card, which shows the note.
+- Button ids `upsell:accept|more|decline:<offer>` are checked against the conversation's open
+  offer, so a stale or forged id does nothing.
+- State per conversation lives in `upsell_state` (migration 0007): codes only, plus the make and
+  model the customer typed.
+
+**Revisit if:** the platform gains multi-service bookings, at which point an accepted extra should
+become part of the booking itself; or real counts show offers being declined most of the time.

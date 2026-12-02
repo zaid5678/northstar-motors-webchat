@@ -90,6 +90,9 @@ class SearchFilters(Strict):
     max_price_pounds: int | None = Field(default=None, ge=0)
 
 
+ServiceCode = Annotated[str, Field(max_length=40)]
+
+
 class SlotGuess(Strict):
     name: str
     value: SlotScalar
@@ -108,6 +111,12 @@ class Interpretation(Strict):
     vehicle_refs: list[Annotated[int, Field(ge=1, le=MAX_SHOWN)]] = Field(
         default=[], max_length=MAX_SHOWN
     )
+    # Upsell signals (D-044). Readings only: code decides whether anything is offered, and writes it.
+    offer_reply: Literal["accept", "decline", "more", "price"] | None = None
+    already_done: list[ServiceCode] = Field(default=[], max_length=5)
+    price_for: list[ServiceCode] = Field(default=[], max_length=5)
+    safety_concern: bool = False
+    own_vehicle: str | None = Field(default=None, max_length=40)
 
 
 class InterpretationSource(StrEnum):

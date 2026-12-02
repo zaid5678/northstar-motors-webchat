@@ -494,3 +494,40 @@ describe("starting a new chat (D-036)", () => {
     await noViolations(container);
   });
 });
+
+describe("optional extras (D-044)", () => {
+  const offered: ChatMessage = {
+    role: "assistant",
+    text: "Of course, I can book an MOT for your Ford Focus.",
+    offer: {
+      id: "interim-service",
+      name: "Interim service",
+      description: "oil and filter change and general checks",
+      price: "from £189",
+    },
+    actions: [
+      { id: "upsell:accept:interim-service", label: "Add to my booking" },
+      { id: "upsell:more:interim-service", label: "Tell me more" },
+      { id: "upsell:decline:interim-service", label: "No thanks" },
+    ],
+  };
+
+  it("shows the offer as an optional card with its price and choices", async () => {
+    const { container } = render(<Chat api={fakeApi({}, { messages: [{ role: "user", text: "MOT" }, offered] })} />);
+    await openPanel();
+    const card = await screen.findByRole("group", { name: "Optional extra: Interim service" });
+    expect(card.textContent).toContain("Optional");
+    expect(card.textContent).toContain("from £189");
+    expect(card.textContent).toContain("oil and filter change");
+    expect(screen.getByRole("button", { name: "Add to my booking" })).toBeTruthy();
+    await noViolations(container);
+  });
+
+  it("sends the choice as a button press", async () => {
+    const press = vi.fn().mockResolvedValue({ role: "assistant", text: "Done." });
+    render(<Chat api={fakeApi({ press }, { messages: [{ role: "user", text: "MOT" }, offered] })} />);
+    await openPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "No thanks" }));
+    expect(press).toHaveBeenCalledWith("upsell:decline:interim-service");
+  });
+});

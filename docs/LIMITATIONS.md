@@ -88,6 +88,18 @@ Against the brief, these do not exist yet:
 - The production bundle is about 760 kB (220 kB gzipped, mostly Recharts), over Vite's 500 kB warning.
 - "Mark as contacted", plans and dismissals are kept in memory and lost on reload.
 
+## Upselling (D-044)
+
+- An accepted extra is a line in the booking's notes. The workshop must read it, and nothing on the
+  platform marks it as a separate job or adds its price.
+- Prices are starting prices. Extras the platform doesn't sell use the manager's indicative price.
+- Offers come from fixed rules and weights, not learned from what customers accept.
+- Only an offer made after a typed message is checked. Choosing the service in the form, without
+  typing, gets no offer.
+- The safety screen is a keyword list. It errs towards caution, so a word like "puncture" stops an
+  offer, and a symptom described in other words relies on the model's flag.
+- The manager settings page and the upsell counts on `/report` are not built yet (phases 4 and 5).
+
 ## Running on other computers
 
 `.github/workflows/ci.yml` runs on every push, on real Windows, Linux, and macOS machines with Intel

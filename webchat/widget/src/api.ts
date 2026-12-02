@@ -14,12 +14,21 @@ export interface Button {
   label: string;
 }
 
+/** An optional extra, chosen, priced, and worded by the server (D-044). */
+export interface Offer {
+  id: string;
+  name: string;
+  description: string;
+  price: string;
+}
+
 export interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   notices?: string[];
   actions?: Button[];
   vehicles?: Card[];
+  offer?: Offer | null;
 }
 
 export interface Field {

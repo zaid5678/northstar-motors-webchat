@@ -52,6 +52,16 @@ filters holds only what changes.
 vehicle_refs: the positions in shown_cars the customer means, such as [2] for "the second one". Use
 [] when they mean no shown car. compare_vehicles with [] means every car shown.
 
+WORKSHOP
+Service codes: mot, interim-service, full-service, service-and-mot, diagnostic, brake-inspection,
+tyre-fitting, wheel-alignment, brake-fluid-check, aircon-check.
+own_vehicle: the make and model of the customer's own car, only as they wrote it.
+already_done: codes of work the customer says was done recently.
+price_for: codes the customer asks the price of.
+safety_concern: true when they describe a fault that could make the car unsafe.
+offer_reply: only when <context> has an open_offer. accept, decline, more (wants details), or price
+(asks what it costs).
+
 EXAMPLES"""
 
 EXAMPLES = (
@@ -73,6 +83,21 @@ EXAMPLES = (
     ("is the second one still for sale", '{"intent":"vehicle_status","vehicle_refs":[2]}'),
     ("compare the first two", '{"intent":"compare_vehicles","vehicle_refs":[1,2]}'),
     ("can I test drive the third one", '{"intent":"test_drive","vehicle_refs":[3]}'),
+    (
+        "book an MOT for my Ford Focus",
+        '{"intent":"workshop_create","slots":[{"name":"service_type_id","value":"mot"}],'
+        '"own_vehicle":"Ford Focus"}',
+    ),
+    (
+        "I need an MOT, had a full service last week",
+        '{"intent":"workshop_create","slots":[{"name":"service_type_id","value":"mot"}],'
+        '"already_done":["full-service"]}',
+    ),
+    ("my brakes are grinding", '{"intent":"workshop_create","safety_concern":true}'),
+    ("how much is an MOT and an interim service", '{"intent":"service_types","price_for":["mot","interim-service"]}'),
+    ("no thanks, just the MOT", '{"intent":"other","offer_reply":"decline"}'),
+    ("yes, add that", '{"intent":"other","offer_reply":"accept"}'),
+    ("how much would that cost", '{"intent":"other","offer_reply":"price"}'),
     ("hello", '{"intent":"other"}'),
     ("thanks for your help", '{"intent":"other"}'),
     ("can you help me", '{"intent":"other"}'),

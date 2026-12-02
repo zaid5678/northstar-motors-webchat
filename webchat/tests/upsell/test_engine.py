@@ -191,7 +191,7 @@ def test_single_item_breakdown() -> None:
 def test_more_info_is_code_written_and_keeps_the_choice_open() -> None:
     rec = recommend(ctx("mot"), default_catalogue(), PLATFORM)
     assert rec is not None
-    text = render_more(rec)
+    text = render_more(rec.offer, rec.price_pence)
     assert "oil" in text.lower()
     assert "£189" in text
     assert text.endswith("Would you like me to add it to your booking request?")
