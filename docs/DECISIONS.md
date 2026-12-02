@@ -1701,3 +1701,68 @@ old margin.
 
 **Revisit if:** the bundled model changes, CI runners get more cores, or customers on the bundled
 model report waiting too long.
+
+## D-046: Reviewed FAQ answers win for information questions
+
+**Context:** live testing showed 13 of the 19 FAQ questions never reaching their reviewed answer.
+The FAQ was only consulted when the model read a message as `other`. "How do I book a test drive?"
+was read as a request and opened the form, and "What warranty comes with used cars?" opened a
+sales enquiry. Upselling's price check also answered "How far in advance can I book an MOT?" with a
+price. Retrieval itself was right for all 19.
+
+**Options considered:**
+
+- **A. Code only:** answer from the FAQ whenever it matches. Rejected, because "Book a test drive"
+  matches "How do I book a test drive?" perfectly, so requests would stop working.
+- **B. A model reading, `asks_info`, plus code rules for general lookups.** Chosen.
+
+**How it works:**
+
+- The model sets `asks_info` when the customer asks how something works, what is offered, or a
+  policy, rather than asking for it to be done. With a matching FAQ, the reviewed answer is shown
+  with the button for that task, such as **Book a test drive**. No form opens.
+- The model did not set it reliably for lookups, so code also prefers the answer when the model
+  reads a lookup with nothing specific in it: hours with no town, offers with no make, a car status
+  with no car, the service list, or changing or cancelling a booking. In that case the message must
+  closely match the FAQ's own question both ways (`resembles_question`), so "hybrids" or "any
+  offers" still get live results. "Bolton on Sunday" or "Kia offers" stay live.
+- A car question gets the reviewed answer and the real matching cars.
+- Symptoms the code spots always get safety advice first. A safety flag from the model alone gives
+  way to a matching answer, such as the recall one, and still stops offers.
+- The upselling price reply needs price words and only prices services the customer named. A named
+  price question ("How much is an MOT?") skips the FAQ and gets live prices.
+- Keywords were added to seven FAQ entries for common rewordings. No answer text changed.
+
+**Consequences:** checked live against the local model: 28 of 28 (all 19 questions and 9
+rewordings) answered from the FAQ, on two runs, with upselling, safety, search, and hours
+unchanged. Each model turn is slightly longer for the bundled model (D-045).
+
+**Revisit if:** FAQ entries are added; each needs a test question, and possibly keywords.
+
+## D-047: FAQ answers rewritten to describe only Northstar
+
+**Context:** the 19 reviewed answers in `faq.jsonl` were copied from the anonymised transcripts of
+another dealer. They named that dealer's sites and phone numbers (Larkfield, Thistlewick and
+others), and described things Northstar does not offer or publish: a £99 online reserve, a "BMW
+Value Service" price, a 72-hour complaints acknowledgement, and a Financial Ombudsman phone number.
+One answer promised to look a car up by registration, which chat cannot do. Others listed makes
+with electric cars and offers that Northstar's stock and offers don't have.
+
+**Choice:** the user asked for every answer to be fixed. Each answer now states only what
+Northstar's website, platform data, or chat actually do:
+
+- Warranty: "minimum six-month warranty and roadside assistance" and delivery between sites, from
+  the website.
+- Offers: PCP and PCH, from the platform's published offers. No list of makes, because it changes.
+- Electric and hybrid: no list of makes; the customer is offered live stock.
+- Recall, Motability, reserve, deposit, and complaints: pointed to the right team through an
+  existing action, with no invented procedure or timescale.
+- Test drives: "confirmed straight away" is true, because the platform confirms them.
+- No phone numbers in answers. They would drift from the platform, so customers are sent to the
+  live opening-hours lookup, which shows them.
+
+Each entry now lists its `actions`, and a test checks that every button an answer names is shown
+with it. Tests also reject other dealers' names, phone numbers, and the removed claims.
+
+**Revisit if:** the dealership reviews the wording, or publishes policies (reserve, complaints,
+Motability) that the answers should state.

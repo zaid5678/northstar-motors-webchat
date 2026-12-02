@@ -111,6 +111,8 @@ class Interpretation(Strict):
     vehicle_refs: list[Annotated[int, Field(ge=1, le=MAX_SHOWN)]] = Field(
         default=[], max_length=MAX_SHOWN
     )
+    # D-046: a question about how something works or what is offered, not a request to do it now.
+    asks_info: bool = False
     # Upsell signals (D-044). Readings only: code decides whether anything is offered, and writes it.
     offer_reply: Literal["accept", "decline", "more", "price"] | None = None
     already_done: list[ServiceCode] = Field(default=[], max_length=5)

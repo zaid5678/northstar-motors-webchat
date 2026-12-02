@@ -88,6 +88,15 @@ Against the brief, these do not exist yet:
 - The production bundle is about 760 kB (220 kB gzipped, mostly Recharts), over Vite's 500 kB warning.
 - "Mark as contacted", plans and dismissals are kept in memory and lost on reload.
 
+## FAQ answers (D-041, D-046)
+
+- The answers were rewritten from Northstar's own website and platform data (D-047), but have not
+  been reviewed by the dealership. The MOT timing rule is general UK guidance.
+- Phone numbers are not in the answers; customers are pointed to the live opening-hours lookup.
+- Rewordings far from an entry's question and keywords still miss, and get the menu.
+- Whether a question asks for information depends partly on the model's reading, which varies
+  between runs.
+
 ## Upselling (D-044)
 
 - An accepted extra is a line in the booking's notes. The workshop must read it, and nothing on the

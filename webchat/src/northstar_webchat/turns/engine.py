@@ -7,6 +7,7 @@ an honest message and buttons (D-006), and anything already in progress carries 
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
@@ -46,6 +47,7 @@ from .compose import Composed, TextSource, compose
 from .grounding import Facts, facts_from, pounds
 from .notices import NoticeBook, notices_for
 from ..llm.rag_answer import find_faq_entry
+from ..rag.store import FAQEntry, resembles_question
 
 PLATFORM_DOWN = "We can't reach the dealership system right now. Please try again shortly."
 FINANCE_WITHHELD = "We can't show finance offers right now. Please try again shortly."
@@ -127,7 +129,27 @@ WORKFLOW_BUTTONS = (
 )
 MENU = [*LOOKUPS, *WORKFLOW_BUTTONS]
 BUTTON_WORKFLOWS = {action.id: WorkflowKind(action.id) for action in WORKFLOW_BUTTONS}
-FAQ_ACTIONS = {"complaints": (WorkflowKind.MESSAGE.value,)}
+# D-046: the button that does what an answered information question was about.
+RELATED: dict[Intent, tuple[str, ...]] = {
+    Intent.VEHICLE_SEARCH: ("find_stock",),
+    Intent.OPENING_HOURS: ("opening_hours",),
+    Intent.NEW_CAR_OFFERS: ("new_car_offers",),
+    **{Intent(kind.value): (kind.value,) for kind in WorkflowKind},
+}
+PRICE_WORDS = re.compile(r"\bhow much\b|\bpric|\bcost|\bquote|\bcharge|£", re.IGNORECASE)
+SERVICE_WORDS = {
+    "mot": r"\bmot\b",
+    "interim-service": r"\binterim\b",
+    "full-service": r"\bfull service\b",
+    "service-and-mot": r"\bservice and (an )?mot\b",
+    "diagnostic": r"\bdiagnos",
+    "brake-inspection": r"\bbrake",
+    "tyre-fitting": r"\btyre|\btire",
+    "wheel-alignment": r"\balignment\b|\btracking\b",
+    "brake-fluid-check": r"\bbrake fluid\b",
+    "aircon-check": r"\bair ?con|\bair conditioning\b",
+    "recall": r"\brecall\b",
+}
 
 
 def _price(vehicle: Vehicle) -> str:
@@ -554,15 +576,21 @@ class TurnEngine:
         state.already_done += [
             code for code in reading.already_done if code in known and code not in state.already_done
         ]
-        unsafe = reading.safety_concern or safety_concern(text)
+        seen = safety_concern(text)
+        unsafe = reading.safety_concern or seen
         state.safety = state.safety or unsafe
         self._save_upsell(session_id, state)
         if state.open_offer is not None and reading.offer_reply is not None:
             return await self._offer_reply(session_id, reading.offer_reply, state, typed=text)
-        if reading.price_for:
-            priced = await self._price_list(session_id, reading.price_for)
-            if priced is not None:
-                return priced
+        if unsafe and not seen:
+            # Only the model thought so. A matching reviewed answer, such as the recall one, fits
+            # better; symptoms the code itself sees always get the safety advice (D-046).
+            entry = find_faq_entry(text)
+            if entry is not None:
+                noted = READING.get()
+                if noted is not None:
+                    noted["faq"] = "hit"
+                return await self._faq_answer(session_id, entry, reading.intent)
         if unsafe:
             advice = offers.SAFETY_BRAKES if "brake" in text.lower() else offers.SAFETY
             if reading.intent is Intent.WORKSHOP_CREATE:
@@ -570,6 +598,13 @@ class TurnEngine:
                 return reply.model_copy(update={"text": advice, "source": TextSource.TEMPLATE})
             button = next(item for item in WORKFLOW_BUTTONS if item.id == WorkflowKind.WORKSHOP_CREATE.value)
             return await self._finish(session_id, advice, TextSource.TEMPLATE, actions=[button])
+        answered = await self._faq_first(session_id, text, reading, page_vehicle)
+        if answered is not None:
+            return answered
+        if reading.price_for:
+            priced = await self._price_list(session_id, text, reading.price_for)
+            if priced is not None:
+                return priced
         reply = await self._route(session_id, text, reading, page_vehicle)
         return await self._maybe_offer(session_id, reply, state)
 
@@ -683,11 +718,19 @@ class TurnEngine:
             TextSource.TEMPLATE,
         )
 
-    async def _price_list(self, session_id: str, codes: Sequence[str]) -> TurnReply | None:
+    async def _price_list(
+        self, session_id: str, text: str, codes: Sequence[str]
+    ) -> TurnReply | None:
+        """Only for a real price question, and only for services the customer named (D-046)."""
+        if not PRICE_WORDS.search(text):
+            return None
+        catalogue = self._catalogue()
+        codes = [code for code in codes if _mentions(code, text, catalogue)]
+        if not codes:
+            return None
         prices = await self._prices()
         if prices is None:
             return None
-        catalogue = self._catalogue()
         items: list[tuple[str, int | None]] = []
         for code in dict.fromkeys(codes):
             if code in prices:
@@ -707,6 +750,9 @@ class TurnEngine:
     async def _route(
         self, session_id: str, text: str, reading: Interpretation, page_vehicle: str | None
     ) -> TurnReply:
+        answered = await self._faq_first(session_id, text, reading, page_vehicle)
+        if answered is not None:
+            return answered
         intent = reading.intent
         if intent is not Intent.OTHER:
             await _say("checking")
@@ -777,6 +823,11 @@ class TurnEngine:
         return await self._in_workflow(session_id, view)
 
     async def _search(self, session_id: str, text: str, reading: Interpretation) -> TurnReply:
+        search = self._search_for(session_id, reading)
+        budget = None if search.max_price_pence is None else search.max_price_pence // 100
+        return await self._stock_reply(session_id, text, search, budget)
+
+    def _search_for(self, session_id: str, reading: Interpretation) -> VehicleSearch:
         filters = reading.filters
         changes: dict[str, object] = {}
         if filters:
@@ -792,9 +843,7 @@ class TurnEngine:
         memory = self._service.store.recall(session_id) if reading.refine else None
         base = VehicleSearch.model_validate(memory["search"]) if memory else VehicleSearch()
         # Validated again, so a stored search and the model's changes are both checked here.
-        search = VehicleSearch.model_validate({**base.model_dump(), **changes})
-        budget = None if search.max_price_pence is None else search.max_price_pence // 100
-        return await self._stock_reply(session_id, text, search, budget)
+        return VehicleSearch.model_validate({**base.model_dump(), **changes})
 
     async def _stock_reply(
         self, session_id: str, text: str, search: VehicleSearch, budget: int | None
@@ -983,12 +1032,47 @@ class TurnEngine:
         if noted is not None:
             noted["faq"] = "hit" if entry else "miss"
         if entry:
-            action_ids = FAQ_ACTIONS.get(entry.category, ())
-            actions = [action for action in WORKFLOW_BUTTONS if action.id in action_ids]
-            return await self._finish(
-                session_id, entry.answer, TextSource.TEMPLATE, actions=actions
-            )
+            return await self._faq_answer(session_id, entry, Intent.OTHER)
         return await self._menu(session_id, GREETING)
+
+    async def _faq_first(
+        self, session_id: str, text: str, reading: Interpretation, page_vehicle: str | None
+    ) -> TurnReply | None:
+        """A reviewed answer wins for an information question, or a general one about a lookup, even
+        when the model also names a task. "How do I book a test drive?" is answered, with a button
+        to start one. A specific lookup, such as Bolton's hours, stays live (D-046)."""
+        intent = reading.intent
+        if intent is Intent.OTHER:
+            return None
+        general = _general_lookup(reading, page_vehicle)
+        if not (reading.asks_info or general):
+            return None
+        if _named_price_question(text):
+            return None  # "How much is an MOT?" wants the live price, not the MOT timing answer.
+        entry = find_faq_entry(text)
+        if entry is None:
+            return None
+        if not reading.asks_info and not resembles_question(text, entry):
+            return None
+        noted = READING.get()
+        if noted is not None:
+            noted["faq"] = "hit"
+        if intent is Intent.VEHICLE_SEARCH:
+            # The reviewed answer, with the real cars it talks about underneath.
+            found = await self._client.search_stock(self._search_for(session_id, reading))
+            if isinstance(found, o.StockSearched) and _stock(found):
+                vehicles = _stock(found)
+                self._remember(session_id, self._search_for(session_id, reading), vehicles)
+                reply = await self._finish(
+                    session_id, entry.answer, TextSource.TEMPLATE, outcomes=[found], vehicles=vehicles
+                )
+                return reply.model_copy(update={"actions": _related(entry, intent)})
+        return await self._faq_answer(session_id, entry, intent)
+
+    async def _faq_answer(self, session_id: str, entry: FAQEntry, intent: Intent) -> TurnReply:
+        return await self._finish(
+            session_id, entry.answer, TextSource.TEMPLATE, actions=_related(entry, intent)
+        )
 
 
 
@@ -1000,3 +1084,38 @@ def _named(vehicle: str, text: str) -> bool:
     """The customer's own car is repeated only if they wrote it, so the model cannot invent one."""
     words = " ".join(vehicle.casefold().split())
     return bool(words) and words in " ".join(text.casefold().split())
+
+
+def _mentions(code: str, text: str, catalogue: Catalogue) -> bool:
+    """A price is given only for a service the customer named, so the model cannot add one."""
+    pattern = SERVICE_WORDS.get(code)
+    if pattern is not None:
+        return re.search(pattern, text, re.IGNORECASE) is not None
+    extra = catalogue.get(code)
+    return extra is not None and extra.name.casefold() in text.casefold()
+
+
+def _general_lookup(reading: Interpretation, page_vehicle: str | None) -> bool:
+    """A lookup or offered task with nothing specific in it, which a reviewed answer covers."""
+    intent = reading.intent
+    filters = reading.filters
+    if intent in (Intent.SERVICE_TYPES, Intent.WORKSHOP_AMEND, Intent.WORKSHOP_CANCEL, Intent.VEHICLE_SEARCH):
+        return True
+    if intent is Intent.OPENING_HOURS:
+        return reading.dealership is None
+    if intent is Intent.NEW_CAR_OFFERS:
+        return not (filters and filters.make)
+    if intent is Intent.VEHICLE_STATUS:
+        return not reading.vehicle_refs and page_vehicle is None
+    return False
+
+
+def _related(entry: FAQEntry, intent: Intent) -> list[Action]:
+    wanted = [*entry.actions, *RELATED.get(intent, ())]
+    return [action for name in dict.fromkeys(wanted) for action in MENU if action.id == name]
+
+
+def _named_price_question(text: str) -> bool:
+    return PRICE_WORDS.search(text) is not None and any(
+        re.search(pattern, text, re.IGNORECASE) for pattern in SERVICE_WORDS.values()
+    )

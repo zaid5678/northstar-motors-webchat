@@ -86,7 +86,7 @@ class TestNoToolResults:
         reply = await engine(llm, client, service).message("s1", text)
 
         assert reply.source is TextSource.TEMPLATE
-        assert "formal complaints procedure" in reply.text.lower()
+        assert "press leave a message" in reply.text.lower()  # D-047: no invented procedure
         assert [action.id for action in reply.actions] == ["message"]
         assert service.store.write_requests("s1") == []
         assert len(llm.calls) == 1

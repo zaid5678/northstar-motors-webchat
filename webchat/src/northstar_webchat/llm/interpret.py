@@ -52,6 +52,9 @@ filters holds only what changes.
 vehicle_refs: the positions in shown_cars the customer means, such as [2] for "the second one". Use
 [] when they mean no shown car. compare_vehicles with [] means every car shown.
 
+asks_info: true when they ask how something works, what you offer, or a policy, rather than
+asking you to do it now.
+
 WORKSHOP
 Codes: mot, interim-service, full-service, service-and-mot, brake-inspection, tyre-fitting.
 own_vehicle: their own car's make and model. already_done: codes done recently. price_for: codes
@@ -94,6 +97,9 @@ EXAMPLES = (
     ),
     ("MOT please, had a full service last week", '{"intent":"workshop_create","already_done":["full-service"]}'),
     ("price of an MOT and interim service", '{"intent":"service_types","price_for":["mot","interim-service"]}'),
+    ("how do I book a test drive", '{"intent":"test_drive","asks_info":true}'),
+    ("what warranty do used cars get", '{"intent":"sales_enquiry","asks_info":true}'),
+    ("do you sell EVs", '{"intent":"vehicle_search","asks_info":true,"filters":{"fuel_type":"Electric"}}'),
     ("hello", '{"intent":"other"}'),
     ("thanks for your help", '{"intent":"other"}'),
     ("can you help me", '{"intent":"other"}'),

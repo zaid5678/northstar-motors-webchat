@@ -25,8 +25,8 @@ QUERY_STOP_WORDS = frozenset(
         "to", "us", "was", "we", "what", "when", "where", "which", "who", "why", "will",
         "with", "would", "you", "your",
         # Filler that carries no topic: "I want to complain" is about complaints.
-        "about", "any", "did", "get", "got", "just", "know", "like", "need", "some",
-        "tell", "want",
+        "about", "any", "did", "done", "down", "get", "got", "just", "know", "like", "need",
+        "put", "some", "tell", "want",
         # Every question here is about buying or owning a car, so these never pick an entry.
         "buy", "car", "cars", "sell", "vehicle", "vehicles",
     }
@@ -42,11 +42,14 @@ class FAQEntry:
         answer: str,
         category: str = "general",
         keywords: list[str] | None = None,
+        actions: list[str] | None = None,
     ) -> None:
         self.question = question
         self.answer = answer
         self.category = category
         self.keywords = keywords or []
+        self.actions = actions or []
+        """Buttons shown with the answer, so every button it mentions is there (D-047)."""
 
 
 def _content_tokens(text: str) -> set[str]:
@@ -73,8 +76,8 @@ def _keyword_similarity(query: str, entry: FAQEntry) -> float:
             return 0.0
         return len(query_tokens & tokens) / len(query_tokens)
 
-    # A keyword phrase counts only when all of its words appear, so "BMW Value Service"
-    # does not make "BMW" on its own a service-price keyword.
+    # A keyword phrase counts only when all of its words appear, so "service appointment"
+    # does not make "service" on its own a booking-change keyword.
     keyword_hits: set[str] = set()
     for keyword in entry.keywords:
         words = _content_tokens(keyword)
@@ -85,6 +88,18 @@ def _keyword_similarity(query: str, entry: FAQEntry) -> float:
     keyword_score = len(keyword_hits) / len(query_tokens)
     answer_score = coverage(entry.answer)
     return max(question_score, keyword_score * 0.7 + answer_score * 0.1)
+
+
+def resembles_question(query: str, entry: FAQEntry) -> bool:
+    """The query is essentially the FAQ's own question: most words match both ways. Stricter
+    than retrieval, for messages the model read as a lookup ("what are your opening hours?"),
+    so that a short search such as "hybrids" still gets live results (D-046)."""
+    asked = _content_tokens(query)
+    question = _content_tokens(entry.question)
+    if not asked or not question:
+        return False
+    shared = len(asked & question)
+    return shared / len(asked) >= KEYWORD_MATCH_THRESHOLD and shared / len(question) >= KEYWORD_MATCH_THRESHOLD
 
 
 def search_faq(
@@ -115,6 +130,7 @@ def load_faq_from_jsonl(path: Path) -> list[FAQEntry]:
                         answer=data["answer"],
                         category=data.get("category", "general"),
                         keywords=data.get("keywords"),
+                        actions=data.get("actions"),
                     )
                 )
             except Exception as e:
