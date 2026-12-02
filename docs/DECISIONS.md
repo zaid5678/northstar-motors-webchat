@@ -1462,3 +1462,36 @@ while retaining keyword-only operation.
 
 **Revisit if:** real customer queries show that keyword ranking cannot meet relevance needs; any
 embedding-based option must still work safely when its model is unavailable.
+
+---
+
+## D-040: Complaint FAQs offer a leave-a-message action
+
+**Date:** 2026-12-02. **Status:** accepted.
+
+**Context:** a customer who finds a complaint FAQ answer needs an obvious next step. The reviewed
+answer points to leaving a message, and the existing workflow must remain explicitly customer
+initiated.
+
+**Options:**
+
+- **A. Show only "Leave a message."** Matches the FAQ's stated next step and adds one clear action.
+- **B. Also show "Request a callback."** Offers another contact route, but adds a choice the FAQ
+  does not mention.
+- **C. Show no contextual action.** Keeps the reply unchanged, but makes the stated next step less
+  discoverable.
+
+**Choice:** A.
+
+**Why:** it makes the route already described by the reviewed answer available immediately, without
+adding an unrelated choice or automatically opening a form.
+
+**Consequences:**
+
+- Complaint-category FAQ replies include the existing "Leave a message" action.
+- Other FAQ categories remain unchanged. The message workflow starts only when the customer
+  selects the action and continues through its existing safeguards.
+- The suggestion depends on FAQ retrieval correctly identifying a complaint entry.
+
+**Revisit if:** customer feedback shows that callback is a useful alternative or the complaint
+  contact guidance changes.

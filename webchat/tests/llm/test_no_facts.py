@@ -74,6 +74,22 @@ class TestNoToolResults:
 
         assert reply.text == entry.answer
         assert reply.source is TextSource.TEMPLATE
+        assert reply.actions == []
+        assert len(llm.calls) == 1
+
+    async def test_complaint_faq_suggests_leaving_a_message_without_starting_one(
+        self, client: DealershipClient, service: WriteService
+    ) -> None:
+        llm = ScriptedLLM([OTHER])
+
+        reply = await engine(llm, client, service).message(
+            "s1", "How do I make a complaint?"
+        )
+
+        assert reply.source is TextSource.TEMPLATE
+        assert "formal complaints procedure" in reply.text.lower()
+        assert [action.id for action in reply.actions] == ["message"]
+        assert service.store.write_requests("s1") == []
         assert len(llm.calls) == 1
 
     async def test_a_car_question_with_no_car_in_hand_is_explained_by_code(

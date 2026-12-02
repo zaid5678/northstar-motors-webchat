@@ -120,6 +120,8 @@ and ARM chips, across Python 3.11 to 3.13 and Node 20 to 24. It covers every aut
 - Greetings, small talk, and questions without a relevant FAQ match use fixed code-written text
   (D-027), so those replies can feel repetitive. Matched FAQ replies use the exact curated answer
   (D-037); they cannot adapt to a specific dealership or provide live hours or availability.
+- Only complaint-category FAQ matches suggest the "Leave a message" action (D-040); the suggestion
+  can be missed when heuristic FAQ retrieval does not find the complaint entry.
 - FAQ retrieval is heuristic: keyword fallback can miss paraphrases, and a semantically similar
   entry may not answer every detail of a question. FAQ text is not a substitute for live platform
   lookups.

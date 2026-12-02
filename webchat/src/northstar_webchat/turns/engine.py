@@ -39,7 +39,7 @@ from ..writes.service import Proposal, WriteService
 from .compose import Composed, TextSource, compose
 from .grounding import Facts, facts_from, pounds
 from .notices import NoticeBook, notices_for
-from ..llm.rag_answer import answer_from_faq
+from ..llm.rag_answer import find_faq_entry
 
 PLATFORM_DOWN = "We can't reach the dealership system right now. Please try again shortly."
 FINANCE_WITHHELD = "We can't show finance offers right now. Please try again shortly."
@@ -111,6 +111,7 @@ WORKFLOW_BUTTONS = (
 )
 MENU = [*LOOKUPS, *WORKFLOW_BUTTONS]
 BUTTON_WORKFLOWS = {action.id: WorkflowKind(action.id) for action in WORKFLOW_BUTTONS}
+FAQ_ACTIONS = {"complaints": (WorkflowKind.MESSAGE.value,)}
 
 
 def _price(vehicle: Vehicle) -> str:
@@ -730,8 +731,12 @@ class TurnEngine:
 
     async def _answer_faq(self, session_id: str, text: str) -> TurnReply:
         """Return a reviewed FAQ answer verbatim, without model-written factual claims."""
-        answer = answer_from_faq(text)
-        if answer:
-            return await self._finish(session_id, answer, TextSource.TEMPLATE)
+        entry = find_faq_entry(text)
+        if entry:
+            action_ids = FAQ_ACTIONS.get(entry.category, ())
+            actions = [action for action in WORKFLOW_BUTTONS if action.id in action_ids]
+            return await self._finish(
+                session_id, entry.answer, TextSource.TEMPLATE, actions=actions
+            )
         return await self._menu(session_id, GREETING)
 
