@@ -131,3 +131,18 @@ class TestPrompt:
         for _, output in EXAMPLES:
             Interpretation.model_validate_json(output)
         assert any('"filters"' in output for _, output in EXAMPLES)
+
+
+class TestOfferRulesOnlyWhenNeeded:
+    """Small local models are slow, so the open-offer rules are sent only with an open offer (D-045)."""
+
+    async def test_not_sent_on_an_ordinary_turn(self) -> None:
+        llm = ScriptedLLM(['{"intent":"other"}'])
+        await interpret(llm, "hello", context={"workflow": None})
+        assert "OPEN OFFER" not in llm.calls[0][0].content
+
+    async def test_sent_while_an_offer_is_open(self) -> None:
+        llm = ScriptedLLM(['{"intent":"other","offer_reply":"decline"}'])
+        result = await interpret(llm, "no thanks", context={"workflow": None, "open_offer": {"name": "Interim service"}})
+        assert "OPEN OFFER" in llm.calls[0][0].content
+        assert result.interpretation.offer_reply == "decline"

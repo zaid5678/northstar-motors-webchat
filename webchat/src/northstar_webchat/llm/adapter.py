@@ -54,7 +54,7 @@ class LLMSettings:
             api_key="",
             model=model,
             reasoning_effort=env.get("LLM_REASONING_EFFORT") or None,
-            timeout=float(env.get("LLM_FALLBACK_TIMEOUT_SECONDS") or 60.0),
+            timeout=float(env.get("LLM_FALLBACK_TIMEOUT_SECONDS") or 90.0),
         )
 
 

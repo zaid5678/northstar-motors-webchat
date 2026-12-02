@@ -53,16 +53,20 @@ vehicle_refs: the positions in shown_cars the customer means, such as [2] for "t
 [] when they mean no shown car. compare_vehicles with [] means every car shown.
 
 WORKSHOP
-Service codes: mot, interim-service, full-service, service-and-mot, diagnostic, brake-inspection,
-tyre-fitting, wheel-alignment, brake-fluid-check, aircon-check.
-own_vehicle: the make and model of the customer's own car, only as they wrote it.
-already_done: codes of work the customer says was done recently.
-price_for: codes the customer asks the price of.
-safety_concern: true when they describe a fault that could make the car unsafe.
-offer_reply: only when <context> has an open_offer. accept, decline, more (wants details), or price
-(asks what it costs).
+Codes: mot, interim-service, full-service, service-and-mot, brake-inspection, tyre-fitting.
+own_vehicle: their own car's make and model. already_done: codes done recently. price_for: codes
+they ask the price of. safety_concern: a fault that could make the car unsafe.
 
 EXAMPLES"""
+
+# Only sent while an offer is open, so every other turn stays short for small local models.
+OFFER_RULES = """
+OPEN OFFER
+<context> has an open_offer. offer_reply: accept, decline, more (wants details), or price (asks
+what it costs). Otherwise null.
+no thanks, just the MOT -> {"intent":"other","offer_reply":"decline"}
+yes please -> {"intent":"other","offer_reply":"accept"}
+how much would that cost -> {"intent":"other","offer_reply":"price"}"""
 
 EXAMPLES = (
     (
@@ -88,16 +92,8 @@ EXAMPLES = (
         '{"intent":"workshop_create","slots":[{"name":"service_type_id","value":"mot"}],'
         '"own_vehicle":"Ford Focus"}',
     ),
-    (
-        "I need an MOT, had a full service last week",
-        '{"intent":"workshop_create","slots":[{"name":"service_type_id","value":"mot"}],'
-        '"already_done":["full-service"]}',
-    ),
-    ("my brakes are grinding", '{"intent":"workshop_create","safety_concern":true}'),
-    ("how much is an MOT and an interim service", '{"intent":"service_types","price_for":["mot","interim-service"]}'),
-    ("no thanks, just the MOT", '{"intent":"other","offer_reply":"decline"}'),
-    ("yes, add that", '{"intent":"other","offer_reply":"accept"}'),
-    ("how much would that cost", '{"intent":"other","offer_reply":"price"}'),
+    ("MOT please, had a full service last week", '{"intent":"workshop_create","already_done":["full-service"]}'),
+    ("price of an MOT and interim service", '{"intent":"service_types","price_for":["mot","interim-service"]}'),
     ("hello", '{"intent":"other"}'),
     ("thanks for your help", '{"intent":"other"}'),
     ("can you help me", '{"intent":"other"}'),
@@ -145,7 +141,8 @@ async def interpret(
         prompt = f"{wrap('context', json.dumps(context, default=str))}\n{prompt}"
     if handles:
         prompt += f"\nvehicle_handle may only be one of: {sorted(handles)}"
-    messages = [Message("system", SYSTEM), Message("user", prompt)]
+    system = SYSTEM + OFFER_RULES if context and "open_offer" in context else SYSTEM
+    messages = [Message("system", system), Message("user", prompt)]
     schema = Interpretation.model_json_schema()
     try:
         first = _parse(await llm.complete(messages, schema=schema), handles, shown)

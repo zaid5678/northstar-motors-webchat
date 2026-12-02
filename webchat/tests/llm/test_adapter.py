@@ -116,12 +116,12 @@ class TestChoosingAModel:
         assert chosen is not None and (chosen.base_url, chosen.model) == (BUNDLED, "small")
         assert asked == [HOST]
 
-    def test_the_fallback_is_slow_so_it_gets_a_minute(self) -> None:
+    def test_the_fallback_is_slow_so_it_gets_ninety_seconds(self) -> None:
         chosen = choose_settings(BOTH, probe=lambda settings: False)
-        assert chosen is not None and chosen.timeout == 60.0
-        env = {**BOTH, "LLM_FALLBACK_TIMEOUT_SECONDS": "90"}
+        assert chosen is not None and chosen.timeout == 90.0  # D-045
+        env = {**BOTH, "LLM_FALLBACK_TIMEOUT_SECONDS": "120"}
         chosen = choose_settings(env, probe=lambda settings: False)
-        assert chosen is not None and chosen.timeout == 90.0
+        assert chosen is not None and chosen.timeout == 120.0
 
     def test_the_fallback_never_receives_the_api_key(self) -> None:
         chosen = choose_settings(BOTH, probe=lambda settings: False)

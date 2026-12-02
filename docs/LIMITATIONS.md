@@ -234,6 +234,8 @@ Also known:
 - Which model to use is decided once, at start. Starting Ollama later needs a webchat restart.
 - With the bundled model, a message that needs several model calls can take over a minute.
 - Model accuracy comes from a 15-case check, not a proper evaluation.
+- The bundled model waits up to 90 seconds before giving up on a turn (D-045). Upselling made
+  each turn about a fifth slower on it.
 
 ## Not yet verified
 

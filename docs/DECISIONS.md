@@ -1229,7 +1229,7 @@ half of the messages missed the 20-second limit. On 6 cores, replies took 16 to 
   model is not listed, or anything fails, it uses the fallback.
 - The fallback is never sent `LLM_API_KEY`, so a hosted model's key cannot leak to it.
 - Each has its own limit: `LLM_TIMEOUT_SECONDS`, 20 by default, and `LLM_FALLBACK_TIMEOUT_SECONDS`,
-  60 by default.
+  90 by default (raised from 60 by D-045).
 - Compose runs Ollama in a container, with no port opened on the computer, and a one-off service
   downloads the model. If the download fails, the chat still starts.
 - The startup log line records `llm_choice`.
@@ -1672,3 +1672,32 @@ second booking.
 
 **Revisit if:** the platform gains multi-service bookings, at which point an accepted extra should
 become part of the booking itself; or real counts show offers being declined most of the time.
+
+## D-045: Bundled model limit raised to 90 seconds; offer rules sent only with an open offer
+
+**Context:** after D-044, CI's Docker check failed. With no Ollama installed, the chat uses the
+bundled `qwen2.5:3b` on 2 cores, with a 60-second limit. That check's turn took 44.8 seconds before
+D-044. The upsell instructions and the five new interpretation fields made each turn about 20%
+slower, so it ran out of time. Timed cold on the same model: old prompt 52s, trimmed prompt 62s,
+leanest prompt 58s. The new fields themselves cost time, so trimming text alone cannot restore the
+old margin.
+
+**Options:**
+
+- **A. Trim the prompt and raise the limit to 90 seconds.** Keeps the model's upsell readings, and
+  restores a safe margin. A stalled turn on the bundled model takes up to 90 seconds to give up.
+- **B. Trim harder and keep 60 seconds.** Passes with little margin, and the small model reads
+  "already done", price questions, and the customer's car less reliably.
+- **C. Keep the full prompt and raise the limit.** Best readings, slowest turns.
+
+**Choice:** A, chosen by the user.
+
+**Consequences:**
+
+- `LLM_FALLBACK_TIMEOUT_SECONDS` defaults to 90 in the adapter, `compose.yaml`, and
+  `.env.example`. The first choice model's 20-second limit is unchanged.
+- The always-sent workshop section is two lines. The open-offer rules and their examples are added
+  only when the context has an open offer.
+
+**Revisit if:** the bundled model changes, CI runners get more cores, or customers on the bundled
+model report waiting too long.

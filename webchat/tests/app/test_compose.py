@@ -50,7 +50,7 @@ def test_the_bundled_model_is_the_fallback(services: dict[str, Any]) -> None:
     chat = services["webchat"]["environment"]
     assert chat["LLM_FALLBACK_BASE_URL"] == "http://ollama:11434/v1"
     assert chat["LLM_FALLBACK_MODEL"] == MODEL
-    assert float(chat["LLM_FALLBACK_TIMEOUT_SECONDS"]) >= 60
+    assert float(chat["LLM_FALLBACK_TIMEOUT_SECONDS"]) >= 90  # D-045: a cold bundled turn took 54s in CI
 
 
 def test_the_bundled_model_is_the_one_downloaded(services: dict[str, Any]) -> None:
