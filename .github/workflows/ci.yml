@@ -112,6 +112,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose up --build -d --wait --wait-timeout 90 dealership-platform
       - run: docker compose up --build -d
+      - name: Bundled FAQ data is available
+        run: |
+          docker compose exec -T webchat python -c \
+            'from northstar_webchat.rag.store import FAQ_PATH, load_faq_from_jsonl; entries = load_faq_from_jsonl(FAQ_PATH); assert len(entries) == 19, f"Expected 19 FAQ entries, got {len(entries)}"; print(f"Loaded {len(entries)} FAQ entries")'
       - name: All three services answer
         run: |
           sleep 8
