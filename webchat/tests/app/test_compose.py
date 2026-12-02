@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(shutil.which("docker") is None, reason="needs th
 
 def config(**env: str) -> dict[str, Any]:
     """What Compose will run, with variables filled in. Needs no running Docker engine."""
-    names = ("LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY", "WEBCHAT_PEPPER")
+    names = ("LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY", "WEBCHAT_PEPPER", "WEBCHAT_REPORT_KEY")
     clean = {k: v for k, v in os.environ.items() if k not in names}
     result = subprocess.run(
         ["docker", "compose", "config", "--format", "json"],
@@ -102,3 +102,9 @@ def test_a_failed_download_still_lets_the_chat_start(services: dict[str, Any]) -
         pytest.skip("no sh to run the script in")
     completed = subprocess.run([shell, "-c", script.replace("ollama pull", "false")])
     assert completed.returncode == 0
+
+
+def test_the_sales_report_is_off_unless_a_key_is_given() -> None:
+    assert config()["webchat"]["environment"]["WEBCHAT_REPORT_KEY"] == ""
+    chat = config(WEBCHAT_REPORT_KEY="manager-report-key-0123456789")["webchat"]
+    assert chat["environment"]["WEBCHAT_REPORT_KEY"] == "manager-report-key-0123456789"

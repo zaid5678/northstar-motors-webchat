@@ -7,20 +7,23 @@ import json
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import base64
+import binascii
 import logging
+import secrets
 import traceback
 from collections.abc import Awaitable, Callable
 
 from fastapi import Cookie, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import ops
+from .. import analytics, ops
 from ..persistence.store import IN_FLIGHT
 from ..turns.engine import MENU, TurnEngine, TurnReply
 from ..workflows.types import ABANDONABLE_PHASES, TERMINAL_PHASES, SlotScalar
@@ -96,12 +99,26 @@ def _server_error(request: Request, error: Exception) -> None:
     )
 
 
+def _report_allowed(authorization: str | None, key: str) -> bool:
+    """HTTP Basic: any user name, the key as the password. Compared in constant time."""
+    scheme, _, encoded = (authorization or "").partition(" ")
+    if scheme.lower() != "basic":
+        return False
+    try:
+        decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError):
+        return False
+    _, _, password = decoded.partition(":")
+    return secrets.compare_digest(password.encode(), key.encode())
+
+
 def create_app(
     service: WriteService,
     engine: TurnEngine | None = None,
     *,
     allowed_origin: str | None = None,
     inspector: bool = False,
+    report_key: str | None = None,
 ) -> FastAPI:
     store = service.store
 
@@ -165,6 +182,30 @@ def create_app(
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    stats = service.stats
+    if report_key and stats is not None:
+
+        @app.get("/report", response_class=HTMLResponse)
+        async def report(
+            days: int = 7, authorization: str | None = Header(default=None)
+        ) -> HTMLResponse:
+            """The manager's sales report (D-042). Absent unless a key is set on the server."""
+            if not _report_allowed(authorization, report_key):
+                return HTMLResponse(
+                    "The report needs the manager's key.",
+                    status_code=401,
+                    headers={
+                        "WWW-Authenticate": 'Basic realm="Northstar sales report", charset="UTF-8"',
+                        "Cache-Control": "no-store",
+                    },
+                )
+            days = min(max(days, 1), 90)
+            until = datetime.now(timezone.utc)
+            body = analytics.render(
+                stats.report(since=until - timedelta(days=days), until=until), days
+            )
+            return HTMLResponse(body, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/session")
     async def new_session(

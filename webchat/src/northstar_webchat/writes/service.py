@@ -19,6 +19,7 @@ from typing import Any
 from pydantic import BaseModel, SecretStr
 
 from .. import ops
+from ..analytics import SalesStats
 from ..dealership import outcomes as o
 from ..dealership.client import DealershipClient
 from ..dealership.models import (
@@ -128,8 +129,10 @@ class WriteService:
         reconcile_attempts: int = 2,
         reconcile_delay: float = 1.0,
         now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        stats: SalesStats | None = None,
     ) -> None:
         self.store = store
+        self.stats = stats
         self._client = client
         self._pepper = pepper
         self._reconcile_attempts = reconcile_attempts
@@ -164,6 +167,8 @@ class WriteService:
         result = self._apply(
             session_id, Source.CUSTOMER, StartWorkflow(kind=kind, carried=carried or {})
         )
+        if result.accepted and self.stats is not None:
+            self.stats.record_workflow(session_id, self._now(), kind=kind, stage="started")
         return await self._after(session_id, result)
 
     async def propose(
@@ -425,6 +430,16 @@ class WriteService:
             workflow=workflow.kind.value,
             outcome=type(outcome).__name__,
         )
+        if self.stats is not None and not isinstance(event, WriteUnknown):
+            # Unknown is not counted: the write is retried or read back, and settles again.
+            department = workflow.slots.get("department")
+            self.stats.record_workflow(
+                session_id,
+                self._now(),
+                kind=workflow.kind,
+                stage="sent" if isinstance(event, WriteCompleted) else "failed",
+                department=str(department.value) if department else None,
+            )
         if isinstance(outcome, o.BookingCancelled):
             # D-007: the platform can never rebook this slot.
             self.store.mark_unbookable(outcome.slot_id, self._now() + UNBOOKABLE_AFTER_CANCEL)

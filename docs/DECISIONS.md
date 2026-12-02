@@ -1541,3 +1541,50 @@ a regression set cover.
 **Revisit if:** real transcripts show misses that keyword rules and reviewed keywords cannot fix
 without false matches, or the FAQ grows well beyond a few dozen entries. A semantic option must
 still select a reviewed entry verbatim and fail safe when its model is unavailable.
+
+---
+
+## D-042: Manager's sales report from anonymous counts
+
+**Date:** 2026-12-02. **Status:** accepted. The user chose options A and A (below).
+
+**Context:** from a dealership manager's view, the webchat should drive car sales, but nothing
+measured whether it did. Only three operational log events were written to stderr, and nothing kept
+or counted them. Transcripts from the dealership's previous bot showed large leaks: 77
+lead-capture attempts but only 28 enquiries sent, and 31% of chats outside opening hours. Measuring
+comes before fixing.
+
+**Options (approach):**
+
+- **A. Report page and a stats table.** Code records anonymous counts in its own table, and a
+  protected page shows the funnel. Always available to the manager, and history builds from launch.
+  Needs a migration, a new page, and more code.
+- **B. Report script over the logs.** Fastest, and the runtime barely changes, but someone must
+  run it, it only sees logs Docker kept, and there is no page.
+- **C. Report from existing tables.** History back to launch, but those tables hold customer data,
+  and intent for non-booking chats is not stored.
+
+**Options (access):** **A.** a key from an environment variable, entered as an HTTP Basic password;
+**B.** local network only.
+
+**Choice:** A (page and table), with access A (key).
+
+**Why:** the manager needs a page they can open, and a separate table with a fixed list of
+columns keeps customer data out by design rather than by careful querying.
+
+**Consequences:**
+
+- New `sales_stats` table (migration 0006): time, session hash, event, a code or stock name, and a
+  short detail. Never message text, contact details, registrations, or the cookie.
+- Recorded at the end of each turn (topic, FAQ hit or miss, make and model of cars shown), when a
+  workflow starts, and when a write settles. Unknown write outcomes are not counted until settled.
+- Button presses count as the topic they ask for. Unknown button IDs record no topic.
+- Counting failures are logged as `stats_failed` and never break a chat.
+- `GET /report` exists only when `WEBCHAT_REPORT_KEY` is set. A key shorter than 16 characters
+  stops start-up. Responses are `no-store`, and every value is HTML-escaped.
+- Leads are sent test drives, sales enquiries, part-exchange estimates, interest registrations,
+  callbacks, and messages (callbacks and messages by department). Workshop bookings are separate.
+- Only `persistence` touches the database; the counting lives in `analytics.py`.
+
+**Revisit if:** the manager needs per-site figures, trends over time, or alerts; real traffic makes
+the table large enough to need a retention job; or the report must be reachable without HTTPS.

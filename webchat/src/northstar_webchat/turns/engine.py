@@ -198,6 +198,15 @@ Progress = Callable[[str], Awaitable[None]]
 PROGRESS: ContextVar[Progress | None] = ContextVar("progress", default=None)
 # What the model made of this turn, for its log line. Kinds and names only, never the text.
 READING: ContextVar[dict[str, str] | None] = ContextVar("reading", default=None)
+# Make and model of the cars a turn showed, from the platform's stock, for the sales report (D-042).
+SHOWN_MODELS: ContextVar[list[str] | None] = ContextVar("shown_models", default=None)
+# Button presses counted as the topic they ask about. Unknown IDs are not recorded.
+ACTION_TOPICS = {
+    "find_stock": "vehicle_search",
+    "opening_hours": "opening_hours",
+    "new_car_offers": "new_car_offers",
+    **{kind.value: kind.value for kind in WorkflowKind},
+}
 
 
 async def _say(stage: str) -> None:
@@ -308,6 +317,9 @@ class TurnEngine:
             notice = await self._notices.text(kind)
             if notice is not None:
                 notices.append(notice)
+        listed = SHOWN_MODELS.get()
+        if listed is not None:
+            listed.extend(f"{item.make} {item.model}" for item in vehicles[:MAX_LISTED])
         return TurnReply(
             text=text,
             source=source,
@@ -419,6 +431,8 @@ class TurnEngine:
         PROGRESS.set(progress)
         reading: dict[str, str] = {}
         READING.set(reading)
+        models: list[str] = []
+        SHOWN_MODELS.set(models)
         started = time.monotonic()
 
         async def hidden_first() -> TurnReply:
@@ -441,6 +455,16 @@ class TurnEngine:
             workflow=reply.view.status if reply.view else None,
             ms=round((time.monotonic() - started) * 1000),
         )
+        stats = self._service.stats
+        if stats is not None:
+            faq = reading.get("faq")
+            stats.record_turn(
+                session_id,
+                datetime.now(timezone.utc),
+                topic=reading.get("intent") or ACTION_TOPICS.get(action or ""),
+                faq="hit" if faq == "hit" else "miss" if faq == "miss" else None,
+                models=models,
+            )
         store.add_message(
             session_id,
             "assistant",
@@ -732,6 +756,9 @@ class TurnEngine:
     async def _answer_faq(self, session_id: str, text: str) -> TurnReply:
         """Return a reviewed FAQ answer verbatim, without model-written factual claims."""
         entry = find_faq_entry(text)
+        noted = READING.get()
+        if noted is not None:
+            noted["faq"] = "hit" if entry else "miss"
         if entry:
             action_ids = FAQ_ACTIONS.get(entry.category, ())
             actions = [action for action in WORKFLOW_BUTTONS if action.id in action_ids]

@@ -94,6 +94,21 @@ need ports 4010, 4173, and 4020 free, and skip themselves if those are in use.
 Set `WEBCHAT_DEV_INSPECTOR=1` on the server and add `?inspector=1` to a page URL. It shows session
 state, pending operations, tool calls, and validator verdicts. Never enable it in production.
 
+## Sales report
+
+The dealership manager's report is at http://localhost:4020/report. It is off unless
+`WEBCHAT_REPORT_KEY` is set on the server (at least 16 characters). With Docker:
+
+```bash
+WEBCHAT_REPORT_KEY='a-long-random-key' docker compose up -d webchat
+```
+
+The browser asks for a user name and password: any user name, and the key as the password. It shows
+chats, buying conversations, leads sent by type, forms started but not sent, chats outside sales
+hours, the most shown cars, and FAQ answers, for the last 7, 30, or 90 days. It holds anonymous
+counts only, never names, contact details, or messages (D-042). Serve it over HTTPS outside local
+use, because the browser sends the key with every request.
+
 ## Environment
 
 `.env.example` lists every name. `NORTHSTAR_API_KEY` and `WEBCHAT_PEPPER` are required, and the rest

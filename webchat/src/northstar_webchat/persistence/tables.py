@@ -101,3 +101,17 @@ reference_failures = Table(
     Column("failures", Integer, nullable=False),
     Column("locked_until", DateTime(timezone=True), nullable=True),
 )
+
+# D-042: anonymous counts for the manager's sales report. Codes and stock names only: no message
+# text, contact details, or registrations. `session` is `ops.session_tag`, never the cookie.
+sales_stats = Table(
+    "sales_stats",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("at", DateTime, nullable=False),  # UTC, stored without a zone.
+    Column("session", String(12), nullable=False),
+    Column("event", String(16), nullable=False),  # turn | shown | started | sent | failed
+    Column("name", String(80), nullable=True),  # topic, "Make Model", or workflow kind
+    Column("detail", String(16), nullable=True),  # FAQ hit/miss, or callback department
+    Index("ix_sales_stats_at", "at"),
+)

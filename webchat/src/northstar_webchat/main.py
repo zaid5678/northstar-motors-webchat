@@ -12,8 +12,10 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from . import ops
+from .analytics import SalesStats
 from .dealership import DealershipClient
 from .llm.adapter import LLMSettings, build_llm, choose_settings
+from .persistence.stats import StatsTable
 from .persistence.store import Store
 from .turns.engine import TurnEngine
 from .writes.api import create_app
@@ -29,6 +31,17 @@ def _required(values: Mapping[str, str], name: str) -> str:
     if not value:
         raise SettingsError(f"{name} must be set. See webchat/.env.example.")
     return value
+
+
+REPORT_KEY_MIN = 16
+
+
+def _report_key(values: Mapping[str, str]) -> str | None:
+    """Optional. The report page exists only when this is set, and a guessable key is refused."""
+    key = values.get("WEBCHAT_REPORT_KEY") or None
+    if key is not None and len(key) < REPORT_KEY_MIN:
+        raise SettingsError(f"WEBCHAT_REPORT_KEY must be at least {REPORT_KEY_MIN} characters.")
+    return key
 
 
 def _pepper(values: Mapping[str, str]) -> bytes:
@@ -66,7 +79,8 @@ def create_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     store = Store(values.get("WEBCHAT_DATABASE_URL", "sqlite:///webchat.sqlite3"))
     store.migrate()
     client = DealershipClient(platform_url, api_key)
-    service = WriteService(store, client, pepper=pepper)
+    report_key = _report_key(values)
+    service = WriteService(store, client, pepper=pepper, stats=SalesStats(StatsTable(store.engine)))
     llm = choose_settings(values)
     engine = TurnEngine(
         build_llm(llm),
@@ -87,4 +101,6 @@ def create_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
         llm_choice=_choice(llm, values),
         inspector=inspector,
     )
-    return create_app(service, engine, allowed_origin=origin, inspector=inspector)
+    return create_app(
+        service, engine, allowed_origin=origin, inspector=inspector, report_key=report_key
+    )

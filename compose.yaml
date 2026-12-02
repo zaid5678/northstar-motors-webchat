@@ -42,6 +42,8 @@ services:
       WEBCHAT_PEPPER_FILE: /secrets/pepper
       NORTHSTAR_PLATFORM_URL: http://dealership-platform:4010
       WEBCHAT_DATABASE_URL: sqlite:////data/webchat.sqlite3
+      # The manager's sales report at /report is off unless this is set (D-042).
+      WEBCHAT_REPORT_KEY: ${WEBCHAT_REPORT_KEY:-}
       # Ollama on the computer when it has the model, otherwise the bundled one (D-033).
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
       LLM_MODEL: ${LLM_MODEL:-qwen3.5:9b}

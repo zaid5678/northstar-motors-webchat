@@ -55,8 +55,25 @@ so these are the gaps already known from `docs/PLATFORM-NOTES.md` and `docs/DECI
 Against the brief, these do not exist yet:
 
 - Offers shown as links, because the website has no offer pages.
-- Metrics and alerts. Operational logs exist (D-031), but nothing counts or alerts on them, and the
-  metric names in `docs/SCALING.md` are not built.
+- Alerts and operational metrics. Operational logs exist (D-031), but nothing alerts on them, and
+  the metric names in `docs/SCALING.md` are not built. The sales report (D-042) counts customer
+  outcomes, not service health.
+
+## Sales report
+
+- Counts start when the report is installed. Earlier chats are not included.
+- It is anonymous, so a form started but not sent cannot be followed up with that customer.
+- "Outside sales hours" uses fixed Mon-Fri 9-6 and Sat 9-5 UK time. Bank holidays and per-site
+  hours are ignored.
+- "Most shown cars" counts cars the chat displayed, not what customers asked for. A model that is
+  out of stock never appears, however often it is asked about.
+- A buying conversation is judged from the model's reading of each message, so a misread message
+  is counted under the wrong topic.
+- A cancel or change confirmed only by a later read-back, after a lost response, is not counted.
+- Requests to speak to a person are not counted; the chat has no such intent yet.
+- The key is checked on every request, with no lockout after wrong guesses, and HTTP Basic sends it
+  in every request, so it must be served over HTTPS outside local use.
+- Rows are never deleted, so the table grows by a few rows per message.
 - Logs go to stderr only. Keeping and rotating them is left to Docker or whatever runs the server.
 
 ## Running on other computers

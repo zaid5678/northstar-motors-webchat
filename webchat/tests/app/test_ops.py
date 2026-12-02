@@ -73,6 +73,7 @@ ALLOWED = {
     "write_interrupted": {"session", "error"},
     "server_error": {"method", "path", "error", "where"},
     "startup": {"platform", "model", "llm_configured", "llm_choice", "inspector"},
+    "stats_failed": {"error"},
 }
 BASE = {"at", "level", "event"}
 
