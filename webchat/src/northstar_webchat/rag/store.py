@@ -91,7 +91,7 @@ class VectorStore:
     def _load_model(self) -> None:
         if self._model is None and not self._use_fallback:
             try:
-                from sentence_transformers import SentenceTransformer
+                from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]
 
                 self._model = SentenceTransformer(EMBED_MODEL)
             except Exception as e:
