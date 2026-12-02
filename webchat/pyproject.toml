@@ -11,7 +11,6 @@ dependencies = [
     "alembic>=1.13",
     "fastapi>=0.115",
     "httpx>=0.28,<1",
-    "numpy>=1.24",
     "pydantic>=2.9,<3",
     "sqlalchemy>=2.0",
     "tzdata>=2024.1",
@@ -27,15 +26,12 @@ dev = [
     "pytest-asyncio>=0.24",
     "respx>=0.22",
 ]
-rag = [
-    "sentence-transformers>=3.0",
-]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-northstar_webchat = ["static/*.js", "data/*.jsonl", "data/*.pkl"]
+northstar_webchat = ["static/*.js", "data/*.jsonl"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

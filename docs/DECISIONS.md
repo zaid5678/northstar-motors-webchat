@@ -1495,3 +1495,49 @@ adding an unrelated choice or automatically opening a form.
 
 **Revisit if:** customer feedback shows that callback is a useful alternative or the complaint
   contact guidance changes.
+
+---
+
+## D-041: FAQ retrieval is keyword-only, read from `faq.jsonl`
+
+**Date:** 2026-12-02. **Status:** accepted. The user chose option B.
+
+**Context:** a check of "does the RAG model work" found the embedding path never ran. The shipped
+`faq_vectors.pkl` held every entry with `embedding: None`, so the store loaded it, had no vector
+matrix, and always used keyword matching without loading a model. `sentence-transformers` was only
+an optional extra that neither Docker nor CI installed, and the startup log reported
+`fallback=False`. The `.pkl` was also preferred over `faq.jsonl`, so edits to the reviewed FAQ would
+not reach customers. Keyword matching missed common phrasing such as "I want to complain", "can I
+pay monthly?" and "can I trade in my car?".
+
+**Options:**
+
+- **A. Make semantic search run.** Install `sentence-transformers` in the image, build real
+  embeddings, and tune the similarity threshold. Best paraphrase handling, but adds roughly 1-2 GB,
+  a model download, slower start-up, and a score threshold deciding which reviewed answer is shown.
+- **B. Keyword-only, done properly.** Remove the embedding code and `.pkl`, read `faq.jsonl`
+  directly, and fix paraphrase misses with tested matching rules and reviewed keywords.
+- **C. Minimal honesty fix.** Keep behaviour, correct the log, test that `.pkl` matches `.jsonl`,
+  and document the gaps.
+
+**Choice:** B.
+
+**Why:** with 19 reviewed entries returned verbatim (D-037), retrieval should be predictable and
+testable. An ML stack would add weight and nondeterminism to a selection step that keyword rules and
+a regression set cover.
+
+**Consequences:**
+
+- `faq.jsonl` is the only FAQ source; `faq_vectors.pkl`, `numpy` and the `rag` extra are gone. This
+  supersedes the `.pkl` part of D-038.
+- Matching ignores filler words ("want", "get", "tell", ...) and words that never pick a topic here
+  ("car", "vehicle", "buy", "sell"), and merges simple plurals.
+- A multi-word keyword counts only when all its words are in the message, so "BMW Value Service"
+  no longer makes "BMW" alone a service-price match.
+- Keywords "pay" (finance) and "guarantee" (used-car warranty) were added; answer text is unchanged.
+- `tests/llm/test_rag_answer.py` holds real-corpus paraphrase and must-not-match cases. New
+  phrasings are fixed by adding a failing case first.
+
+**Revisit if:** real transcripts show misses that keyword rules and reviewed keywords cannot fix
+without false matches, or the FAQ grows well beyond a few dozen entries. A semantic option must
+still select a reviewed entry verbatim and fail safe when its model is unavailable.

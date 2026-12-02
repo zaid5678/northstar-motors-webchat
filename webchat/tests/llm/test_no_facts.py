@@ -77,14 +77,13 @@ class TestNoToolResults:
         assert reply.actions == []
         assert len(llm.calls) == 1
 
+    @pytest.mark.parametrize("text", ["How do I make a complaint?", "I want to complain"])
     async def test_complaint_faq_suggests_leaving_a_message_without_starting_one(
-        self, client: DealershipClient, service: WriteService
+        self, client: DealershipClient, service: WriteService, text: str
     ) -> None:
         llm = ScriptedLLM([OTHER])
 
-        reply = await engine(llm, client, service).message(
-            "s1", "How do I make a complaint?"
-        )
+        reply = await engine(llm, client, service).message("s1", text)
 
         assert reply.source is TextSource.TEMPLATE
         assert "formal complaints procedure" in reply.text.lower()

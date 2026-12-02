@@ -122,9 +122,14 @@ and ARM chips, across Python 3.11 to 3.13 and Node 20 to 24. It covers every aut
   (D-037); they cannot adapt to a specific dealership or provide live hours or availability.
 - Only complaint-category FAQ matches suggest the "Leave a message" action (D-040); the suggestion
   can be missed when heuristic FAQ retrieval does not find the complaint entry.
-- FAQ retrieval is heuristic: keyword fallback can miss paraphrases, and a semantically similar
-  entry may not answer every detail of a question. FAQ text is not a substitute for live platform
-  lookups.
+- FAQ retrieval is keyword-only (D-041): there is no semantic model. Phrasings not covered by
+  question words or reviewed keywords miss, e.g. "I'm unhappy with my service" or "is my car under
+  recall?". A matched entry may not answer every detail. FAQ text is not a substitute for live
+  platform lookups.
+- Generic words can pick a plausible but wrong entry: "what are your prices?" matches the
+  service-price FAQ, and "PCP" matches the new-car offers FAQ rather than finance. FAQ lookup only
+  runs for messages the model classifies as "other", which limits but does not prevent this.
+- Retrieval regression cases are written by us, not drawn from real customer transcripts.
 - The restricted-topic list (D-027) is a short list of words, so a claim in other words can pass on a
   turn that does have tool results.
 - The validator checks values, not relationships. A real price attached to the wrong car passes.
