@@ -39,6 +39,7 @@ from ..writes.service import Proposal, WriteService
 from .compose import Composed, TextSource, compose
 from .grounding import Facts, facts_from, pounds
 from .notices import NoticeBook, notices_for
+from ..llm.rag_answer import answer_with_rag
 
 PLATFORM_DOWN = "We can't reach the dealership system right now. Please try again shortly."
 FINANCE_WITHHELD = "We can't show finance offers right now. Please try again shortly."
@@ -494,6 +495,9 @@ class TurnEngine:
             return await self._offers(session_id, text, filters.make if filters else None)
         if intent is Intent.SERVICE_TYPES:
             return await self._services(session_id, text)
+        # Try RAG for general questions (OTHER intent)
+        if intent is Intent.OTHER:
+            return await self._answer_faq(session_id, text)
         # Deny by default (D-027): with no tool results there is nothing to check a reply against,
         # and a value check cannot catch a claim such as "no credit check". Code writes this one.
         return await self._menu(session_id, GREETING)
@@ -723,4 +727,11 @@ class TurnEngine:
         return await self._finish(
             session_id, "\n".join(lines), TextSource.TEMPLATE, outcomes=[found]
         )
+
+    async def _answer_faq(self, session_id: str, text: str) -> TurnReply:
+        """Answer general questions using RAG over FAQ data."""
+        answer = await answer_with_rag(self.llm, text)
+        if answer:
+            return await self._finish(session_id, answer, TextSource.MODEL)
+        return await self._menu(session_id, GREETING)
 
