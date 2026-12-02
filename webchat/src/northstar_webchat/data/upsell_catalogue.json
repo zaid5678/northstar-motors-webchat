@@ -1,0 +1,56 @@
+{
+  "offers": [
+    {
+      "id": "interim-service",
+      "name": "Interim service",
+      "phrase": "an interim service",
+      "description": "oil and filter change and general checks",
+      "more_info": "An interim service is a lighter service between full services: an oil and filter change, plus checks on brakes, lights, tyres, fluids and the battery. Doing it with the MOT means one visit instead of two.",
+      "platform_service": "interim-service",
+      "triggers": [{"service": "mot", "weight": 1.0}],
+      "priority": 4
+    },
+    {
+      "id": "mot",
+      "name": "MOT",
+      "phrase": "an MOT",
+      "description": "the annual roadworthiness test",
+      "more_info": "The MOT is the annual roadworthiness test for cars over three years old. If yours is due soon, we can test it in the same visit as the service.",
+      "platform_service": "mot",
+      "triggers": [{"service": "interim-service", "weight": 0.7}, {"service": "full-service", "weight": 0.7}],
+      "priority": 3,
+      "wording": "If your MOT is due soon, we could also do {offer} in the same visit, so you'd only make one trip."
+    },
+    {
+      "id": "wheel-alignment",
+      "name": "Wheel alignment check",
+      "phrase": "a wheel alignment check",
+      "description": "a quick check that the wheels point straight",
+      "more_info": "A wheel alignment check measures the angle of the wheels and adjusts it if needed. Misaligned wheels wear new tyres unevenly, so it's worth checking when tyres are fitted.",
+      "price_pence": 3500,
+      "triggers": [{"service": "tyre-fitting", "weight": 1.0}],
+      "priority": 4,
+      "wording": "While the car is in, we could also do {offer} ({description}), which helps new tyres wear evenly."
+    },
+    {
+      "id": "brake-fluid-check",
+      "name": "Brake fluid check",
+      "phrase": "a brake fluid check",
+      "description": "a test of the fluid's condition and level",
+      "more_info": "Brake fluid absorbs moisture over time, which can make the brakes feel softer. The check tests its condition and level; the team will tell you if it needs changing before doing any work.",
+      "price_pence": 2500,
+      "triggers": [{"service": "brake-inspection", "weight": 0.8}],
+      "priority": 3
+    },
+    {
+      "id": "aircon-check",
+      "name": "Air conditioning check",
+      "phrase": "an air conditioning check",
+      "description": "a check of cooling and the system's gas level",
+      "more_info": "The air conditioning check tests how well the system cools and measures its gas level. If it needs a regas, the team will quote it before doing any work.",
+      "price_pence": 3000,
+      "triggers": [{"service": "full-service", "weight": 0.6}, {"service": "interim-service", "weight": 0.5}],
+      "priority": 3
+    }
+  ]
+}
