@@ -1588,3 +1588,39 @@ columns keeps customer data out by design rather than by careful querying.
 
 **Revisit if:** the manager needs per-site figures, trends over time, or alerts; real traffic makes
 the table large enough to need a retention job; or the report must be reachable without HTTPS.
+
+## D-043: Sales dashboard prototype as a standalone demo app
+
+**Context:** the manager asked for a polished sales analytics dashboard to show what the chat could
+report. The real report (D-042) has only just started counting, so there is no history to show.
+
+**Options (business shown):** **A.** Northstar car sales and workshop together; **B.** workshop only;
+**C.** a generic garage.
+
+**Options (location):** **A.** a standalone `dashboard/` app; **B.** pages inside the webchat server.
+
+**Options (charts):** **A.** Recharts; **B.** hand-written SVG; **C.** a heavier library (ECharts).
+
+**Options (car sales money):** **A.** pipeline value, the advertised price of cars in leads;
+**B.** no money for car sales; **C.** estimated sales revenue.
+
+**Choice:** A in each case: Northstar sales and workshop, a standalone app, Recharts, and pipeline
+value labelled as not revenue.
+
+**Why:** a standalone app can't affect the chat or the platform, and fictional data can be shaped to
+show every state. Recharts is well known and accessible enough with table twins. Pipeline value is a
+figure the chat actually influences; claiming sales revenue would overstate it.
+
+**Consequences:**
+
+- `dashboard/` is a React 19, Vite and TypeScript app on port 4030, with Vitest, Testing Library and
+  jest-axe tests (data consistency, interaction, and an axe check per page).
+- All figures come from one seeded list of conversations, so every page agrees. The last 30 days
+  match the brief's numbers exactly.
+- Every chart has a table view, status colours carry an icon and a label, and a banner says the data
+  is fictional.
+- No customer data: names are made up, emails use `example.com`, and phones use the 07700 900xxx
+  drama range.
+
+**Revisit if:** the real report has enough history to drive a dashboard, at which point the demo data
+should be replaced by an API over `sales_stats`; or the manager needs it inside the webchat server.

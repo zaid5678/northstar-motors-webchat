@@ -76,6 +76,18 @@ Against the brief, these do not exist yet:
 - Rows are never deleted, so the table grows by a few rows per message.
 - Logs go to stderr only. Keeping and rotating them is left to Docker or whatever runs the server.
 
+## Sales dashboard prototype (D-043)
+
+- Every customer, conversation and figure is fictional demo data, generated with a fixed seed. Nothing
+  is connected to the webchat or the platform.
+- Money figures are estimates: workshop value uses demo prices, which differ from the platform's
+  service prices, and sales pipeline is the advertised price of cars in leads. Neither is revenue.
+- Insights are pre-written rules over the demo data, not model analysis.
+- Light mode only. Tested in jsdom plus screenshots at 1440px and 390px, not on real devices or
+  screen readers.
+- The production bundle is about 760 kB (220 kB gzipped, mostly Recharts), over Vite's 500 kB warning.
+- "Mark as contacted", plans and dismissals are kept in memory and lost on reload.
+
 ## Running on other computers
 
 `.github/workflows/ci.yml` runs on every push, on real Windows, Linux, and macOS machines with Intel
