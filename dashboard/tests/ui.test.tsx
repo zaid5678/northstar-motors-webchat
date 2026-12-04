@@ -72,6 +72,7 @@ describe("navigation", () => {
       ["Service Performance", "Service Performance"],
       [/Leads & Opportunities/, "Leads & Opportunities"],
       ["Chatbot Performance", "Chatbot Performance"],
+      ["Upselling Performance", "Upselling Performance"],
       ["AI Insights", "AI Insights"],
       ["Settings", "Settings"],
     ] as const) {
@@ -165,7 +166,7 @@ describe("insights and settings", () => {
 });
 
 describe("accessibility on every page", () => {
-  for (const page of ["sales", "services", "leads", "chatbot", "insights", "settings"]) {
+  for (const page of ["sales", "services", "leads", "chatbot", "upselling", "insights", "settings"]) {
     it(`${page} has no detectable accessibility problems`, async () => {
       const { view } = await open(`#/${page}`);
       expect(await axe(view.container)).toHaveNoViolations();

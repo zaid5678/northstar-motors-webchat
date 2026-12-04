@@ -939,6 +939,208 @@ table.data tbody tr.clickable:hover {
   gap: 10px;
 }
 
+/* Upselling demo */
+
+.upsell-demo-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #d5e4f8;
+  border-radius: var(--radius-sm);
+  background: var(--brand-wash);
+  color: var(--brand);
+  font-size: 13px;
+}
+
+.upsell-demo-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.upsell-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.upsell-select,
+.upsell-edit-field {
+  display: grid;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.upsell-select {
+  flex: 0 1 190px;
+}
+
+.upsell-select select,
+.upsell-edit-field select,
+.upsell-edit-field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font: inherit;
+  color: var(--ink);
+}
+
+.upsell-edit-field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.upsell-filters > .note {
+  margin-left: auto;
+  padding-bottom: 8px;
+}
+
+.upsell-status {
+  display: flex;
+  min-width: 116px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.upsell-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.upsell-compare-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+}
+
+.upsell-compare-card h4 {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.upsell-compare-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.upsell-compare-value strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.upsell-compare-bar {
+  height: 7px;
+  margin: 9px 0 14px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e9edf2;
+}
+
+.upsell-compare-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--series-1);
+}
+
+.upsell-compare-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.upsell-compare-stats dt {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.upsell-compare-stats dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.upsell-comparison > .btn {
+  justify-self: start;
+}
+
+.upsell-insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.upsell-insight p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.upsell-insight .link-btn {
+  flex: none;
+  margin-top: 1px;
+}
+
+.upsell-checklist {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.upsell-weight-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 14px 20px;
+  margin-bottom: 16px;
+}
+
+.upsell-weight-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.upsell-weight-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--brand);
+}
+
+.upsell-weight-controls > .note {
+  grid-column: 1 / -1;
+}
+
+.upsell-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1441,6 +1643,29 @@ table.data tbody tr.clickable:hover {
 
   .facts {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .upsell-select {
+    flex: 1 1 100%;
+  }
+
+  .upsell-filters > .note {
+    width: 100%;
+    margin-left: 0;
+    padding-bottom: 0;
+  }
+
+  .upsell-comparison,
+  .upsell-weight-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .upsell-weight-controls > .note {
+    grid-column: auto;
+  }
+
+  .upsell-insight {
+    flex-direction: column;
   }
 
   .header-tools {

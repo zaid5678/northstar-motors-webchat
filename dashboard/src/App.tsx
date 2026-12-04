@@ -12,6 +12,7 @@ import { OverviewPage } from "./pages/Overview";
 import { SalesPage } from "./pages/Sales";
 import { ServicesPage } from "./pages/Services";
 import { SettingsPage } from "./pages/Settings";
+import { UpsellingPage } from "./pages/Upselling";
 
 const PAGE_COMPONENT: Record<PageId, () => ReactNode> = {
   overview: OverviewPage,
@@ -19,6 +20,7 @@ const PAGE_COMPONENT: Record<PageId, () => ReactNode> = {
   services: ServicesPage,
   leads: LeadsPage,
   chatbot: ChatbotPage,
+  upselling: UpsellingPage,
   insights: InsightsPage,
   settings: SettingsPage,
 };
@@ -44,7 +46,7 @@ function Sidebar({ open, onNavigate, page }: { open: boolean; onNavigate: () => 
         </span>
       </a>
       <div className="nav-label">Analytics</div>
-      {PAGES.slice(0, 6).map((p) => (
+      {PAGES.slice(0, 7).map((p) => (
         <a key={p.id} className="nav-item" href={`#/${p.id}`} aria-current={p.id === page ? "page" : undefined} onClick={onNavigate}>
           <Icon name={p.icon as IconName} />
           {p.label}

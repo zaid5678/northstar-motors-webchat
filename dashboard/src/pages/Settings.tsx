@@ -109,7 +109,7 @@ export function SettingsPage() {
           <div className="settings-row">
             <div>
               <strong>Reset the demo</strong>
-              <p>Clears planned insights, contacted leads and these switches.</p>
+              <p>Clears planned insights, contacted leads, recommendation edits and demo switches.</p>
             </div>
             <button type="button" className="btn" onClick={resetDemo}>
               Reset

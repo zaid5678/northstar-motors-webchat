@@ -2,7 +2,7 @@
 
 A clickable prototype of a sales analytics dashboard for Northstar Motors' chat. **Every customer,
 conversation and figure is fictional demo data.** It is not connected to the webchat or the
-dealership platform. See D-043 in `docs/DECISIONS.md` and the limitations in `docs/LIMITATIONS.md`.
+dealership platform. See D-043 and D-049 in `docs/DECISIONS.md` and the limitations in `docs/LIMITATIONS.md`.
 
 ## Run it
 
@@ -26,8 +26,12 @@ npm run build      # production build in dist/
   to the brief's figures.
 - `src/data/metrics.ts`: every number on every page is derived from that one list.
 - `src/data/insights.ts`: rule-based insight cards with plain-English figures.
-- `src/pages/`: Overview, Sales, Services, Leads, Chatbot, Insights and Settings. The Settings page
-  has demo controls for slow loading and a simulated error.
+- `src/data/upselling.ts`: fictional recommendation and interaction events, metrics, and scoring
+  preview calculations.
+- `src/pages/`: Overview, Sales, Services, Leads, Chatbot, Upselling, Insights and Settings. The
+  Upselling page demonstrates filters, comparisons, session-only recommendation edits, and a
+  non-operational scoring preview. The Settings page has demo controls for slow loading and a
+  simulated error.
 
 Money is always an estimate: workshop value is the demo price of confirmed bookings, and sales
 pipeline is the advertised price of cars in leads. Neither is collected revenue.

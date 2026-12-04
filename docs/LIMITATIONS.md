@@ -85,8 +85,21 @@ Against the brief, these do not exist yet:
 - Insights are pre-written rules over the demo data, not model analysis.
 - Light mode only. Tested in jsdom plus screenshots at 1440px and 390px, not on real devices or
   screen readers.
-- The production bundle is about 760 kB (220 kB gzipped, mostly Recharts), over Vite's 500 kB warning.
+- The production bundle is about 787 kB (228 kB gzipped, mostly Recharts), over Vite's 500 kB warning.
 - "Mark as contacted", plans and dismissals are kept in memory and lost on reload.
+
+## Upselling performance dashboard prototype (D-049)
+
+- Recommendations, interactions, and chatbot examples are fictional; the page is not connected to
+  live chatbot events or dealership data.
+- Manager edits, enable/disable changes, comparison selection, and scoring weights are session-only
+  and reset on reload or demo reset.
+- The scoring preview does not affect the live rule-based chatbot. No recommendation is selected or
+  changed based on the displayed scores.
+- Estimated value is an illustrative estimate from accepted demo events, not revenue, a confirmed
+  booking, or completed work.
+- The prototype has automated UI/accessibility checks but has not been evaluated by dealership
+  managers or with real assistive technology.
 
 ## FAQ answers (D-041, D-046)
 
@@ -107,7 +120,8 @@ Against the brief, these do not exist yet:
   typing, gets no offer.
 - The safety screen is a keyword list. It errs towards caution, so a word like "puncture" stops an
   offer, and a symptom described in other words relies on the model's flag.
-- The manager settings page and the upsell counts on `/report` are not built yet (phases 4 and 5).
+- The live webchat's manager settings page and upsell counts on its `/report` are not built yet
+  (phases 4 and 5). The separate analytics prototype is D-049.
 
 ## Running on other computers
 

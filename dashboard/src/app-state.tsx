@@ -1,4 +1,9 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_SCORE_WEIGHTS,
+  type RecommendationOverrides,
+  type ScoreWeights,
+} from "./data/upselling";
 import type { RangeKey } from "./data/metrics";
 
 export const PAGES = [
@@ -7,6 +12,7 @@ export const PAGES = [
   { id: "services", label: "Service Performance", icon: "service" },
   { id: "leads", label: "Leads & Opportunities", icon: "leads" },
   { id: "chatbot", label: "Chatbot Performance", icon: "chatbot" },
+  { id: "upselling", label: "Upselling Performance", icon: "chart" },
   { id: "insights", label: "AI Insights", icon: "insights" },
   { id: "settings", label: "Settings", icon: "settings" },
 ] as const;
@@ -52,6 +58,10 @@ interface AppState {
   setInsightState: (id: string, state: "planned" | "dismissed" | null) => void;
   contacted: Set<string>;
   markContacted: (id: string) => void;
+  recommendationOverrides: RecommendationOverrides;
+  updateRecommendation: (id: string, patch: RecommendationOverrides[string]) => void;
+  scoreWeights: ScoreWeights;
+  setScoreWeights: (weights: ScoreWeights) => void;
   resetDemo: () => void;
 }
 
@@ -64,6 +74,8 @@ export function AppProvider({ children, initialRange = "30d" }: { children: Reac
   const [slowLoading, setSlowLoading] = useState(false);
   const [insightState, setInsights] = useState<Record<string, "planned" | "dismissed">>({});
   const [contacted, setContacted] = useState<Set<string>>(new Set());
+  const [recommendationOverrides, setRecommendationOverrides] = useState<RecommendationOverrides>({});
+  const [scoreWeights, setScoreWeights] = useState<ScoreWeights>(DEFAULT_SCORE_WEIGHTS);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const setRange = useCallback(
@@ -97,15 +109,22 @@ export function AppProvider({ children, initialRange = "30d" }: { children: Reac
         }),
       contacted,
       markContacted: (id) => setContacted((prev) => new Set(prev).add(id)),
+      recommendationOverrides,
+      updateRecommendation: (id, patch) =>
+        setRecommendationOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } })),
+      scoreWeights,
+      setScoreWeights,
       resetDemo: () => {
         setInsights({});
         setContacted(new Set());
+        setRecommendationOverrides({});
+        setScoreWeights(DEFAULT_SCORE_WEIGHTS);
         setSimulateError(false);
         setSlowLoading(false);
         setRange("30d");
       },
     }),
-    [range, selectedRange, setRange, simulateError, slowLoading, insightState, contacted],
+    [range, selectedRange, setRange, simulateError, slowLoading, insightState, contacted, recommendationOverrides, scoreWeights],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

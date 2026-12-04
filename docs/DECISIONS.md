@@ -1798,3 +1798,36 @@ question, and should choose when to view or complete it.
 
 **Revisit if:** customers find the extra click slows down completing a task, or research supports
 collecting some fields directly in the conversation.
+
+## D-049: Keep upselling performance as a separate session-only prototype
+
+**Context:** the dashboard brief asks managers to explore recommendation outcomes, edit demo
+recommendations, compare performance, and preview a scoring approach. Connecting this work to the
+live chatbot would change the recommendation behavior that this dashboard is meant to measure.
+
+**Options:**
+
+- **A. Connect dashboard settings and scoring to the live chatbot.** Edits would have immediate
+  operational effect, but would mix an experimental score with the rule-based engine and require
+  persistence, authorization, and rollout controls.
+- **B. Build a session-only dashboard prototype with fictional events.** It can demonstrate the
+  requested analysis and manager controls, but edits reset on reload and results do not describe
+  real customers.
+- **C. Build a read-only dashboard backed by real chatbot events.** It would provide operational
+  metrics, but requires event instrumentation, privacy review, persistence, and data-quality work.
+
+**Choice:** B, chosen by the user.
+
+**Why:** the requested first version is a safe clickable prototype. Keeping scoring separate avoids
+changing the chatbot or introducing unapproved real customer data and persistence.
+
+**Consequences:**
+
+- Recommendations, conversations, and outcomes are fictional and generated in the dashboard.
+- Edits, enablement, and scoring weights live only in app memory and reset on reload or demo reset.
+- The scoring preview is explanatory only; the live chatbot keeps using its existing rule-based
+  recommendation logic.
+- Estimated additional value is illustrative and does not mean a booking was made or work completed.
+
+**Revisit if:** the dealership approves a production analytics source and requests persisted
+management controls or a separately tested change to live recommendation behavior.
