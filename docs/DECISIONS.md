@@ -1766,3 +1766,35 @@ with it. Tests also reject other dealers' names, phone numbers, and the removed 
 
 **Revisit if:** the dealership reviews the wording, or publishes policies (reserve, complaints,
 Motability) that the answers should state.
+
+## D-048: Keep workflow forms behind an explicit open button
+
+**Context:** starting a workflow immediately displayed every relevant missing field in the chat,
+including while the customer was still asking questions. The customer asked for a short response
+with a button to open the form when needed.
+
+**Options:**
+
+- **A. Keep showing the form as soon as a workflow starts.** No extra click, but it can crowd out
+  the conversation.
+- **B. Show the workflow response and an "Open form" button; reveal fields only after the customer
+  clicks it.** Adds one deliberate click while keeping the conversation visible.
+- **C. Collect each missing field conversationally, using the form only for fields that need it.**
+  More natural for some tasks, but a broader workflow redesign.
+
+**Choice:** B, chosen by the user.
+
+**Why:** the customer should see task-relevant information without a form appearing on every
+question, and should choose when to view or complete it.
+
+**Consequences:**
+
+- New and restored collecting/verifying forms stay collapsed until the customer selects **Open
+  form**. A form already put aside by an unrelated question still uses its existing Continue button.
+- The form continues to show the fields required for the active workflow; workflow validation,
+  confirmation, and submission behavior are unchanged.
+- Starting a task now says to open the form when ready, rather than asking the customer to fill
+  fields that are not yet displayed.
+
+**Revisit if:** customers find the extra click slows down completing a task, or research supports
+collecting some fields directly in the conversation.

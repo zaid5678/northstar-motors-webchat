@@ -423,7 +423,7 @@ class TurnEngine:
         )
 
     async def _in_workflow(self, session_id: str, view: View) -> TurnReply:
-        text = view.message or "Let's get that sorted. Please fill in the details below."
+        text = view.message or "Let's get that sorted. Open the form when you're ready."
         return await self._finish(session_id, text, TextSource.TEMPLATE)
 
     async def message(

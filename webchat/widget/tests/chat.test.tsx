@@ -152,6 +152,8 @@ describe("accessibility of every state", () => {
   it("form", async () => {
     const { container } = render(<Chat api={fakeApi({}, { view: collecting })} />);
     await openPanel();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Open form" }));
     await screen.findByLabelText("Email");
     await noViolations(container);
   });
@@ -183,6 +185,7 @@ describe("a new question puts the form aside (D-034)", () => {
     );
     render(<Chat api={api} />);
     await openPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Open form" }));
     await screen.findByLabelText("Email");
     await userEvent.type(screen.getByRole("textbox", { name: "Your message" }), "when do you open?{Enter}");
     await screen.findByText("We open at 9.");
@@ -220,6 +223,7 @@ describe("forms", () => {
   it("marks only the required fields as required", async () => {
     render(<Chat api={fakeApi({}, { view: collecting })} />);
     await openPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Open form" }));
     expect((await screen.findByLabelText("Email") as HTMLInputElement).required).toBe(true);
     expect((screen.getByLabelText("Best time to call") as HTMLInputElement).required).toBe(false);
   });
@@ -232,6 +236,7 @@ describe("forms", () => {
     const fill = vi.fn();
     render(<Chat api={fakeApi({ fill }, { view: optionalOnly })} />);
     await openPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Open form" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
     expect((await screen.findByRole("alert")).textContent).toContain("at least one");
     expect(fill).not.toHaveBeenCalled();
@@ -245,6 +250,7 @@ describe("forms", () => {
     });
     render(<Chat api={fakeApi({ fill }, { view: collecting })} />);
     await openPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Open form" }));
     await userEvent.type(await screen.findByLabelText("Email"), "a@example.com");
     await userEvent.type(screen.getByLabelText("Best time to call"), "mornings");
     await userEvent.selectOptions(screen.getByLabelText("Department"), "sales");
@@ -264,6 +270,7 @@ describe("forms", () => {
       .mockResolvedValue({ messages: [{ role: "assistant", text: done.message }], pending: false, last_event_id: 0, view: done, actions: [] });
     render(<Chat api={fakeApi({ identity, transcript }, { view: verifying })} />);
     await openPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Open form" }));
     await userEvent.type(await screen.findByLabelText("Booking reference"), "WORK-10001");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Full service at Northstar Manchester")).toBeTruthy();
@@ -336,6 +343,16 @@ describe("behaviour", () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Your message" })),
     );
+  });
+
+  it("focuses the message box after loading a collapsed form", async () => {
+    let finish: () => void = () => undefined;
+    const begin = vi.fn(() => new Promise<void>((done) => (finish = done)));
+    render(<Chat api={fakeApi({ begin }, { view: collecting })} />);
+    await openPanel();
+    await act(async () => finish());
+    const box = await screen.findByRole("textbox", { name: "Your message" });
+    await waitFor(() => expect(document.activeElement).toBe(box));
   });
 
   it("accepts a second message as soon as a reply appears", async () => {
@@ -430,6 +447,7 @@ describe("cancelling an unfinished task (D-035)", () => {
   it("has no accessibility problems beside a form", async () => {
     const { container } = render(<Chat api={fakeApi({}, { view: collecting })} />);
     await openPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Open form" }));
     await cancel();
     await noViolations(container);
   });

@@ -222,6 +222,8 @@ Also known:
 - A form put aside by a new question comes back only through its Continue button. The model is not
   asked whether a message continues the task, so "my reg is AB12 CDE" typed as a message is read as
   a new question.
+- New or restored workflow forms start collapsed behind **Open form**. Once opened, the workflow's
+  relevant missing fields are still shown together; the chat does not collect them one at a time.
 - A value counts as `user` if it appears in the customer's message, even if they meant something
   else by it. Internal IDs do not match customer wording, so they stay `inferred` and get confirmed.
 - A reference locked in another session also locks the current session until that lock ends, so a

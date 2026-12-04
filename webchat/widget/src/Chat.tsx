@@ -92,6 +92,7 @@ export function Chat({ api }: { api: Api }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [starters, setStarters] = useState<Button[]>([]);
   const [view, setView] = useState<View | null>(null);
+  const [formExpanded, setFormExpanded] = useState(false);
   const [draft, setDraft] = useState("");
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
@@ -179,9 +180,9 @@ export function Chat({ api }: { api: Api }) {
 
   // A disabled box cannot take focus, so someone who opened the chat during loading gets it now.
   useEffect(() => {
-    const form = !view?.hidden && (view?.block || view?.fields.length);
+    const form = !view?.hidden && (view?.block || (formExpanded && view?.fields.length));
     if (open && boot === "ready" && !form) boxRef.current?.focus();
-  }, [open, boot, view]);
+  }, [open, boot, view, formExpanded]);
 
   // A new offer arrives with the booking form below it, so the log shows the offer first rather than
   // the bottom of the form. Once the customer works on the form, the log follows it again (D-044).
@@ -281,6 +282,7 @@ export function Chat({ api }: { api: Api }) {
     setError("");
     try {
       setView(await api.continueForm());
+      setFormExpanded(true);
     } catch {
       setError("We couldn't do that. Please try again.");
     } finally {
@@ -294,6 +296,7 @@ export function Chat({ api }: { api: Api }) {
     setError("");
     try {
       await api.newChat();
+      setFormExpanded(false);
       setDraft("");
       await load();
       boxRef.current?.focus();
@@ -358,11 +361,12 @@ export function Chat({ api }: { api: Api }) {
   const last = messages.length - 1;
   const fields = view?.fields ?? [];
   const aside = Boolean(view?.hidden);
-  const showForm =
+  const hasForm =
     !aside && fields.length > 0 && (view?.status === "collecting" || view?.status === "verifying");
+  const showForm = hasForm && formExpanded;
   // Only before anything is sent. The server refuses a cancel after that anyway.
   const cancellable =
-    aside || showForm || (view?.status === "confirming" && Boolean(view.block)) || view?.status === "locked";
+    aside || hasForm || (view?.status === "confirming" && Boolean(view.block)) || view?.status === "locked";
   const statusText = boot === "loading" ? LOADING : stage;
   return (
     <div
@@ -418,6 +422,18 @@ export function Chat({ api }: { api: Api }) {
             {view?.status === "locked" && <div className="bubble assistant">{view.message}</div>}
             {(showForm || view?.status === "unknown") && view?.message && (
               <div className="bubble assistant">{view.message}</div>
+            )}
+            {hasForm && !showForm && (
+              <div className="actions">
+                <button
+                  className="action"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setFormExpanded(true)}
+                >
+                  Open form
+                </button>
+              </div>
             )}
             {showForm && view && (
               <Form key={fields.map((field) => field.name).join()} fields={fields} disabled={busy} onSubmit={fillForm} />
